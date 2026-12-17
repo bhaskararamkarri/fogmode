@@ -3,21 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Activity,
-  Bell,
-  Compass,
-  Moon,
-  PlusCircle,
-  Radio,
-  Sun,
-} from "lucide-react";
+import { Activity, Bell, Compass, Moon, PlusCircle, Sun } from "lucide-react";
+import { RouteMark } from "@/components/RouteMark";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Compass },
-  { href: "/plan", label: "Plan Journey", icon: PlusCircle },
-  { href: "/monitor", label: "Fleet Monitor", icon: Activity },
-  { href: "/alerts", label: "Alerts Center", icon: Bell },
+  { href: "/plan", label: "Plan journey", icon: PlusCircle },
+  { href: "/monitor", label: "Fleet monitor", icon: Activity },
+  { href: "/alerts", label: "Alerts", icon: Bell },
 ];
 
 export function OpsShell({ children }: { children: React.ReactNode }) {
@@ -39,29 +32,20 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen ops-grid-bg">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-slate-800/90 dark:bg-[#080C14]/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
-              <Radio className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display text-base font-bold tracking-tight">
-                  FOG MODE
-                </span>
-                <span className="rounded border border-slate-300 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-600 dark:border-slate-700 dark:text-slate-400">
-                  IST · OPS
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Multi-Leg Rail Connection Protection
-              </p>
-            </div>
+    <div className="min-h-screen bg-[#f5f7fa] text-[#111827] dark:bg-[#0b0d14] dark:text-[#eef0f5]">
+      <header className="sticky top-0 z-30 border-b border-[#111827]/[0.08] bg-[#ffffff] dark:border-[#eef0f5]/[0.08] dark:bg-[#07080d]">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/"
+            className="flex items-center gap-3 text-[#111827] transition-opacity duration-150 ease-ops hover:opacity-80 dark:text-[#eef0f5]"
+          >
+            <RouteMark className="h-3 w-7" />
+            <span className="text-[17px] font-medium leading-none tracking-[-0.01em]">
+              Fog Mode
+            </span>
           </Link>
 
-          <nav className="flex items-center gap-1 sm:gap-2">
+          <nav className="flex items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
@@ -72,13 +56,16 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  className={`flex h-9 items-center gap-2 rounded-[8px] px-3 text-[14px] font-normal transition-colors duration-150 ease-ops ${
                     active
-                      ? "bg-slate-900 text-white dark:bg-cyan-500/20 dark:text-cyan-300 dark:ring-1 dark:ring-cyan-500/40"
-                      : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70"
+                      ? "bg-[#eceff4] font-medium text-[#111827] dark:bg-[#1a1e28] dark:text-[#eef0f5] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                      : "text-[#4b5565] hover:bg-[#eceff4]/70 hover:text-[#111827] dark:text-[#a3a9b8] dark:hover:bg-[#11141c] dark:hover:text-[#eef0f5]"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon
+                    className="h-4 w-4 shrink-0 text-[#6b7487] dark:text-[#7a8296]"
+                    strokeWidth={1.5}
+                  />
                   <span className="hidden sm:inline">{item.label}</span>
                 </Link>
               );
@@ -89,16 +76,16 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
               onClick={toggleTheme}
               data-testid="theme-toggle"
               aria-label="Toggle Dark and Light theme"
-              className="ml-2 flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="ml-2 flex h-9 items-center gap-2 rounded-[8px] border border-[#111827]/[0.08] bg-[#eceff4] px-3 text-[13px] font-normal text-[#4b5565] transition-colors duration-150 ease-ops hover:text-[#111827] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#a3a9b8] dark:hover:text-[#eef0f5]"
             >
               {dark ? (
                 <>
-                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                  <Sun className="h-4 w-4 text-[#7a8296]" strokeWidth={1.5} />
                   <span className="hidden md:inline">Light</span>
                 </>
               ) : (
                 <>
-                  <Moon className="h-3.5 w-3.5 text-slate-700" />
+                  <Moon className="h-4 w-4 text-[#6b7487]" strokeWidth={1.5} />
                   <span className="hidden md:inline">Dark</span>
                 </>
               )}
@@ -107,7 +94,9 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+        {children}
+      </main>
     </div>
   );
 }

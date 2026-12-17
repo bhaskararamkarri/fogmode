@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Info, Search, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Search, ShieldCheck } from "lucide-react";
+import { RouteMark } from "@/components/RouteMark";
 import { createJourney, getTrainsBetween, searchStations } from "@/lib/api";
 import type { JourneyMode, StationInfo, TrainSummary } from "@/lib/types";
 
@@ -15,7 +16,9 @@ function StationPicker({
   value: StationInfo | null;
   onSelect: (s: StationInfo) => void;
 }) {
-  const [query, setQuery] = useState(value ? `${value.code} - ${value.name}` : "");
+  const [query, setQuery] = useState(
+    value ? `${value.code} - ${value.name}` : ""
+  );
   const [results, setResults] = useState<StationInfo[]>([]);
   const [open, setOpen] = useState(false);
 
@@ -42,22 +45,25 @@ function StationPicker({
 
   return (
     <div className="relative">
-      <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+      <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
         {label}
       </label>
-      <div className="relative mt-1">
-        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+      <div className="relative mt-2">
+        <Search
+          className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#6b7487] dark:text-[#7a8296]"
+          strokeWidth={1.5}
+        />
         <input
           type="text"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder="Code or station name (e.g. BZA)"
-          className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-cyan-500 dark:border-slate-700 dark:bg-slate-900"
+          placeholder="Search station"
+          className="h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] pl-9 pr-3 text-[14px] text-[#111827] outline-none transition-colors duration-150 ease-ops focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:text-[#eef0f5] dark:focus:border-[#e5942d]"
         />
       </div>
       {open && results.length > 0 && (
-        <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-[10px] border border-[#111827]/[0.10] bg-[#ffffff] py-1 shadow-[0_8px_24px_rgba(0,0,0,0.08)] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28]">
           {results.map((st) => (
             <li key={st.code}>
               <button
@@ -67,12 +73,13 @@ function StationPicker({
                   setQuery(`${st.code} - ${st.name}`);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="flex h-9 w-full items-center justify-between px-3 text-left text-[13px] hover:bg-[#eceff4] dark:hover:bg-[#232936]"
               >
-                <span>
-                  <strong className="font-mono">{st.code}</strong> · {st.name}
+                <span className="truncate">
+                  <span className="font-mono font-medium">{st.code}</span> ·{" "}
+                  {st.name}
                 </span>
-                <span className="font-mono text-[10px] text-slate-500">
+                <span className="ml-2 shrink-0 font-mono text-[12px] text-[#6b7487] tabular-nums dark:text-[#7a8296]">
                   {st.platforms} PF{st.nsg1 ? " · NSG-1" : ""}
                 </span>
               </button>
@@ -141,7 +148,10 @@ export default function PlanJourneyPage() {
     getTrainsBetween(fromStation.code, junctionStation.code, travelDate)
       .then((res) => {
         setLeg1Trains(res.trains);
-        if (res.trains.length > 0 && !res.trains.some((t) => t.train_no === leg1TrainNo)) {
+        if (
+          res.trains.length > 0 &&
+          !res.trains.some((t) => t.train_no === leg1TrainNo)
+        ) {
           setLeg1TrainNo(res.trains[0].train_no);
         }
       })
@@ -153,7 +163,10 @@ export default function PlanJourneyPage() {
     getTrainsBetween(junctionStation.code, toStation.code, travelDate)
       .then((res) => {
         setLeg2Trains(res.trains);
-        if (res.trains.length > 0 && !res.trains.some((t) => t.train_no === leg2TrainNo)) {
+        if (
+          res.trains.length > 0 &&
+          !res.trains.some((t) => t.train_no === leg2TrainNo)
+        ) {
           setLeg2TrainNo(res.trains[0].train_no);
         }
       })
@@ -211,27 +224,27 @@ export default function PlanJourneyPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="animate-ops-enter space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight">
-          Plan Protected Multi-Leg Journey
+        <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em]">
+          Plan protected journey
         </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Configure Leg 1, Interchange Junction MTT assumptions, IRCTC PNR
-          linkage, and telemetry mode.
+        <p className="mt-2 text-[14px] text-[#4b5565] dark:text-[#a3a9b8]">
+          Select both train legs, interchange transfer assumptions, IRCTC PNR
+          linkage, and telemetry source
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1320] lg:col-span-2">
+      <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] lg:col-span-8">
           <div className="grid gap-4 sm:grid-cols-3">
             <StationPicker
-              label="Origin Station"
+              label="Origin station"
               value={fromStation}
               onSelect={setFromStation}
             />
             <StationPicker
-              label="Interchange Junction"
+              label="Interchange junction"
               value={junctionStation}
               onSelect={setJunctionStation}
             />
@@ -244,216 +257,224 @@ export default function PlanJourneyPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Travel Date (IST)
+              <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
+                Travel date (IST)
               </label>
               <input
                 type="date"
                 value={travelDate}
                 onChange={(e) => setTravelDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-900"
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 font-mono text-[14px] tabular-nums outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
               />
             </div>
 
             <div>
-              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Leg 1 Train ({fromStation?.code} → {junctionStation?.code})
+              <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
+                Leg 1 train ({fromStation?.code} → {junctionStation?.code})
               </label>
               <select
                 value={leg1TrainNo}
                 onChange={(e) => setLeg1TrainNo(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 text-[14px] outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
               >
                 {leg1Trains.map((t) => (
                   <option key={t.train_no} value={t.train_no}>
-                    {t.train_no} · {t.train_name} ({t.departure_time} → {t.arrival_time})
+                    {t.train_no} · {t.train_name} ({t.departure_time} →{" "}
+                    {t.arrival_time})
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Leg 2 Train ({junctionStation?.code} → {toStation?.code})
+              <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
+                Leg 2 train ({junctionStation?.code} → {toStation?.code})
               </label>
               <select
                 value={leg2TrainNo}
                 onChange={(e) => setLeg2TrainNo(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 text-[14px] outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
               >
                 {leg2Trains.map((t) => (
                   <option key={t.train_no} value={t.train_no}>
-                    {t.train_no} · {t.train_name} ({t.departure_time} → {t.arrival_time})
+                    {t.train_no} · {t.train_name} ({t.departure_time} →{" "}
+                    {t.arrival_time})
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div className="grid gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:grid-cols-2">
-            <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">IRCTC PNR Linkage</span>
+          <div className="grid gap-4 border-t border-[#111827]/[0.08] pt-6 dark:border-[#eef0f5]/[0.08] sm:grid-cols-2">
+            <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14px] font-medium">
+                  IRCTC PNR linkage
+                </span>
                 <button
                   type="button"
                   onClick={() => setLinkedPnr(!linkedPnr)}
-                  className={`rounded-full px-3 py-1 font-mono text-xs font-semibold ${
-                    linkedPnr
-                      ? "bg-cyan-600 text-white"
-                      : "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                  }`}
+                  className="h-8 rounded-[6px] border border-[#111827]/[0.10] bg-[#ffffff] px-3 font-mono text-[12px] font-medium dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c]"
                 >
-                  {linkedPnr ? "LINKED PNR" : "UNLINKED PNRs"}
+                  {linkedPnr ? "Linked PNR" : "Unlinked PNRs"}
                 </button>
               </div>
-              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
                 {linkedPnr
-                  ? "Linked PNRs: File IRCTC TDR within 3 hours after Leg 1's actual arrival at the interchange if missed."
-                  : "Unlinked PNRs: Leg 2 ticket forfeits 100% fare unless cancelled at least 4 hours before Leg 2 scheduled departure."}
+                  ? "Linked PNRs: File IRCTC TDR within 3 hours after Leg 1 arrives at the interchange if missed."
+                  : "Unlinked PNRs: Leg 2 forfeits 100% fare unless cancelled at least 4 hours before scheduled departure."}
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold">Telemetry Source</span>
-                <div className="flex rounded-lg border border-slate-300 p-0.5 dark:border-slate-700">
+            <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14px] font-medium">
+                  Telemetry source
+                </span>
+                <div className="flex rounded-[6px] border border-[#111827]/[0.10] bg-[#ffffff] p-0.5 dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c]">
                   {(["LIVE", "DEMO"] as JourneyMode[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setMode(m)}
-                      className={`rounded-md px-2.5 py-1 font-mono text-xs font-semibold ${
+                      className={`h-7 rounded-[4px] px-2.5 font-mono text-[12px] font-medium transition-colors duration-150 ease-ops ${
                         mode === m
-                          ? "bg-indigo-600 text-white"
-                          : "text-slate-600 dark:text-slate-400"
+                          ? "bg-[#111827] text-[#ffffff] dark:bg-[#eef0f5] dark:text-[#0b0d14]"
+                          : "text-[#6b7487] dark:text-[#7a8296]"
                       }`}
                     >
-                      {m === "DEMO" ? "DEMO SIM" : "LIVE"}
+                      {m === "DEMO" ? "Demo sim" : "Live"}
                     </button>
                   ))}
                 </div>
               </div>
-              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
                 {mode === "DEMO"
-                  ? "Enables the interactive Demo Fog & Telemetry Simulator drawer with explicit SIMULATED TELEMETRY provenance."
-                  : "Queries live RailCore API (via SSM key + 300s DynamoDB cache) with graceful stale fallback."}
+                  ? "Enables the interactive Demo Fog & Telemetry Simulator drawer with explicit simulated provenance."
+                  : "Reads live RailCore telemetry via SSM SecureString key and 300s DynamoDB cache."}
               </p>
             </div>
           </div>
 
-          <div className="grid gap-4 border-t border-slate-200 pt-4 dark:border-slate-800 sm:grid-cols-2">
+          <div className="grid gap-4 border-t border-[#111827]/[0.08] pt-6 dark:border-[#eef0f5]/[0.08] sm:grid-cols-2">
             <div>
-              <label className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Alert Email (Amazon SNS)
+              <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
+                Alert email (Amazon SNS)
               </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 text-[14px] outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
               />
             </div>
+
             <div>
-              <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Notification Channels
+              <span className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
+                Notification channels
               </span>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {["EMAIL", "IN_APP"].map((ch) => (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {[
+                  { id: "EMAIL", label: "Email" },
+                  { id: "IN_APP", label: "In-app" },
+                ].map((ch) => (
                   <button
-                    key={ch}
+                    key={ch.id}
                     type="button"
-                    onClick={() => toggleChannel(ch)}
-                    className={`rounded border px-3 py-1 font-mono text-xs ${
-                      channels.includes(ch)
-                        ? "border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
-                        : "border-slate-300 text-slate-500 dark:border-slate-700"
+                    onClick={() => toggleChannel(ch.id)}
+                    className={`h-9 rounded-[8px] border px-3 font-mono text-[12px] font-medium transition-colors duration-150 ease-ops ${
+                      channels.includes(ch.id)
+                        ? "border-[#b45309] bg-[#b45309]/10 text-[#b45309] dark:border-[#e5942d] dark:bg-[#e5942d]/15 dark:text-[#e5942d]"
+                        : "border-[#111827]/[0.10] text-[#6b7487] dark:border-[#eef0f5]/[0.10] dark:text-[#7a8296]"
                     }`}
                   >
-                    {ch}
+                    {ch.label}
                   </button>
                 ))}
                 <span
                   title="TRAI DLT registration required for India SMS in production"
-                  className="rounded border border-dashed border-slate-300 px-3 py-1 font-mono text-xs text-slate-400 dark:border-slate-700"
+                  className="inline-flex h-9 items-center rounded-[8px] border border-dashed border-[#111827]/[0.12] px-3 font-mono text-[12px] text-[#6b7487] dark:border-[#eef0f5]/[0.12] dark:text-[#7a8296]"
                 >
-                  SMS_DLT_READY (Future)
+                  SMS DLT-ready
                 </span>
               </div>
             </div>
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-600 dark:text-rose-300">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              {error}
+            <div className="flex items-center gap-2 rounded-[8px] border border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-[13px] text-[#dc2626] dark:border-[#e5484d]/30 dark:text-[#e5484d]">
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <span>{error}</span>
             </div>
           )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-500 disabled:opacity-60"
+            className="inline-flex h-11 items-center gap-2 rounded-[8px] bg-[#111827] px-5 text-[14px] font-medium text-[#ffffff] transition-colors duration-150 ease-ops hover:bg-[#1f2937] disabled:opacity-60 dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
           >
-            <ShieldCheck className="h-4 w-4" />
-            {submitting ? "Arming Protection..." : "Activate Connection Protection"}
+            <ShieldCheck className="h-4 w-4" strokeWidth={1.5} />
+            <span>
+              {submitting ? "Arming protection" : "Activate connection protection"}
+            </span>
           </button>
         </div>
 
-        <aside className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0D1320]">
+        <aside className="space-y-6 rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] lg:col-span-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-semibold">
-              Auto MTT Preview
-            </h2>
-            <span className="font-mono text-xs text-cyan-600 dark:text-cyan-400">
-              {junctionStation?.code}
-            </span>
+            <h2 className="text-[18px] font-medium">Auto MTT preview</h2>
+            <div className="flex items-center gap-2 font-mono text-[13px] text-[#b45309] dark:text-[#e5942d]">
+              <RouteMark className="h-3 w-6" />
+              <span>{junctionStation?.code}</span>
+            </div>
           </div>
 
-          <div className="space-y-2.5 font-mono text-xs">
+          <div className="space-y-3 font-mono text-[13px] tabular-nums">
             <div className="flex justify-between">
-              <span className="text-slate-500">Platforms ({platforms})</span>
+              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
+                Platforms ({platforms})
+              </span>
               <span>{baseMtt}m base</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Platform Transfer</span>
+              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
+                Platform transfer
+              </span>
               <span>+{platformPenalty}m</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">
-                Crowd ({junctionStation?.nsg1 ? "NSG-1 Hub" : "Standard"})
+              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
+                Crowd ({junctionStation?.nsg1 ? "NSG-1 hub" : "Standard"})
               </span>
               <span>+{crowdPenalty}m</span>
             </div>
-            <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold dark:border-slate-800">
+            <div className="flex justify-between border-t border-[#111827]/[0.08] pt-3 text-[15px] font-medium dark:border-[#eef0f5]/[0.08]">
               <span>Effective MTT</span>
-              <span className="text-cyan-600 dark:text-cyan-400">
+              <span className="text-[#b45309] dark:text-[#e5942d]">
                 {effectiveMtt}m
               </span>
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800">
+          <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-3 text-[13px] dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]">
             <input
               type="checkbox"
               checked={samePlatform}
               onChange={(e) => setSamePlatform(e.target.checked)}
-              className="rounded"
+              className="h-4 w-4 rounded"
             />
             <span>Same-platform transfer confirmed (removes +5m penalty)</span>
           </label>
 
-          <div className="rounded-lg bg-slate-100 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-400">
-            <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
-              <Info className="h-3.5 w-3.5 text-cyan-500" />
-              Classification Thresholds
+          <div className="border-t border-[#111827]/[0.08] pt-4 text-[13px] dark:border-[#eef0f5]/[0.08]">
+            <div className="font-medium text-[#111827] dark:text-[#eef0f5]">
+              Classification thresholds
             </div>
-            <ul className="mt-1.5 space-y-1 font-mono text-[11px]">
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-3 w-3 text-emerald-500" /> SAFE: net &ge; +15m
-              </li>
-              <li>AT_RISK: 0m to +14m</li>
-              <li>HIGH_RISK: -5m to -1m</li>
-              <li>MISSED: &lt; -5m or raw &le; 0m</li>
+            <ul className="mt-2 space-y-1.5 font-mono text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+              <li>Safe: net buffer &ge; +15m</li>
+              <li>At risk: 0m to +14m</li>
+              <li>High risk: -5m to -1m</li>
+              <li>Missed: &lt; -5m or raw &le; 0m</li>
             </ul>
           </div>
         </aside>

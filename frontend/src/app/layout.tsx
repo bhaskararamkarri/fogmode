@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { OpsShell } from "@/components/OpsShell";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const spaceGrotesk = Space_Grotesk({
+const ibmPlexSans = IBM_Plex_Sans({
   subsets: ["latin"],
-  variable: "--font-space-grotesk",
+  weight: ["400", "500", "600"],
+  variable: "--font-ibm-plex-sans",
 });
-const jetbrainsMono = JetBrains_Mono({
+
+const ibmPlexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500"],
+  variable: "--font-ibm-plex-mono",
 });
 
 export const metadata: Metadata = {
-  title: "Fog Mode — Multi-Leg Train Connection Protection",
+  title: "Fog Mode — Train Connection Protection",
   description:
-    "Deterministic IST transfer feasibility, telemetry freshness modeling, IRCTC cutoff protection, and schedule-verified onward recovery.",
+    "Deterministic IST transfer feasibility, telemetry freshness scoring, IRCTC cutoff tracking, and schedule-verified onward alternatives.",
 };
 
 export default function RootLayout({
@@ -27,7 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <body
-        className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} font-sans`}
+        className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} font-sans text-[14px] leading-[22px]`}
       >
         <OpsShell>{children}</OpsShell>
       </body>

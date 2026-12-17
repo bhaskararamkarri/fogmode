@@ -131,11 +131,9 @@ Resources:
     Properties:
       StageName: $default
       CorsConfiguration:
-        AllowOrigins: !If
-          - HasCustomAmplifyOrigin
-          - - !Ref AmplifyOrigin
-            - http://localhost:3000
-          - - http://localhost:3000
+        AllowOrigins:
+          - !Ref AmplifyOrigin
+          - !If [HasCustomAmplifyOrigin, "http://localhost:3000", !Ref "AWS::NoValue"]
         AllowMethods:
           - GET
           - POST
