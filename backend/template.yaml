@@ -16,6 +16,10 @@ Parameters:
     Type: String
     Default: http://localhost:3000
     Description: Production Amplify Hosting URL allowed by API Gateway CORS.
+  ExtraAmplifyOrigin:
+    Type: String
+    Default: https://fogmode.amplify.app
+    Description: Additional Amplify/Fresh Deploy URL allowed by API Gateway CORS.
   RailCoreSsmParam:
     Type: String
     Default: /fogmode/railcore_api_key
@@ -42,6 +46,10 @@ Conditions:
   HasCustomAmplifyOrigin: !And
     - !Not [!Equals [!Ref AmplifyOrigin, ""]]
     - !Not [!Equals [!Ref AmplifyOrigin, "http://localhost:3000"]]
+  HasExtraAmplifyOrigin: !And
+    - !Not [!Equals [!Ref ExtraAmplifyOrigin, ""]]
+    - !Not [!Equals [!Ref ExtraAmplifyOrigin, "http://localhost:3000"]]
+    - !Not [!Equals [!Ref ExtraAmplifyOrigin, !Ref AmplifyOrigin]]
 
 Globals:
   Function:
@@ -134,6 +142,7 @@ Resources:
         AllowOrigins:
           - !Ref AmplifyOrigin
           - !If [HasCustomAmplifyOrigin, "http://localhost:3000", !Ref "AWS::NoValue"]
+          - !If [HasExtraAmplifyOrigin, !Ref ExtraAmplifyOrigin, !Ref "AWS::NoValue"]
         AllowMethods:
           - GET
           - POST
