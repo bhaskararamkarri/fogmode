@@ -1,0 +1,594 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Fog Mode - Intelligent Train Connection Protection System (ap-south-1).
+  Zero-VPC serverless backend with single-table DynamoDB, HTTP API, EventBridge Scheduler,
+  Step Functions Standard recovery orchestration, SNS Email alerts, and least-privilege IAM.
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - prod
+  AmplifyOrigin:
+    Type: String
+    Default: http://localhost:3000
+    Description: Production Amplify Hosting URL allowed by API Gateway CORS.
+  RailCoreSsmParam:
+    Type: String
+    Default: /fogmode/railcore_api_key
+    Description: SSM Parameter Store SecureString path for RailCore API key.
+  RailCoreBaseUrl:
+    Type: String
+    Default: https://ir.railcore.tech/v1
+    Description: Base URL for RailCore live train telemetry API.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional test email address for Amazon SNS alert subscription.
+  EnableBedrockBriefing:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: Enable optional Amazon Bedrock Nova Lite 3-sentence alert briefings.
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  UseBedrock: !Equals [!Ref EnableBedrockBriefing, "true"]
+  HasCustomAmplifyOrigin: !And
+    - !Not [!Equals [!Ref AmplifyOrigin, ""]]
+    - !Not [!Equals [!Ref AmplifyOrigin, "http://localhost:3000"]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures:
+      - arm64
+    MemorySize: 512
+    Timeout: 15
+    Environment:
+      Variables:
+        POWERTOOLS_SERVICE_NAME: fogmode
+        POWERTOOLS_METRICS_NAMESPACE: FogMode
+        LOG_LEVEL: INFO
+        TABLE_NAME: !Ref FogModeCoreTable
+        RAILCORE_SSM_PARAM: !Ref RailCoreSsmParam
+        RAILCORE_BASE_URL: !Ref RailCoreBaseUrl
+
+Resources:
+  FogModeCoreTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: FogModeCore
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: ActivePollingIndex
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: UserJourneysIndex
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+
+  FogModeAlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub fogmode-alerts-${EnvironmentName}
+      DisplayName: Fog Mode Connection Alerts
+
+  FogModeAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref FogModeAlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  HttpApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/fogmode-http-${EnvironmentName}
+      RetentionInDays: 14
+
+  FogModeHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: !If
+          - HasCustomAmplifyOrigin
+          - - !Ref AmplifyOrigin
+            - http://localhost:3000
+          - - http://localhost:3000
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-User-Id
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 40
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpApiAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","routeKey":"$context.routeKey","status":"$context.status","protocol":"$context.protocol","responseLength":"$context.responseLength"}'
+
+  JourneyApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-journey-api-${EnvironmentName}
+      RetentionInDays: 14
+
+  JourneyApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: JourneyApiLogGroup
+    Properties:
+      FunctionName: !Sub fogmode-journey-api-${EnvironmentName}
+      CodeUri: .
+      Handler: fogmode.handlers.journey_api.lambda_handler
+      Description: HTTP API handler for Fog Mode station search, journey CRUD, refresh, alternatives, and alerts.
+      Environment:
+        Variables:
+          AMPLIFY_ORIGIN: !Ref AmplifyOrigin
+      Policies:
+        - Statement:
+            - Sid: DynamoDBFogModeCoreAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt FogModeCoreTable.Arn
+                - !Sub ${FogModeCoreTable.Arn}/index/ActivePollingIndex
+                - !Sub ${FogModeCoreTable.Arn}/index/UserJourneysIndex
+            - Sid: ReadRailCoreSsmKey
+              Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource:
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RailCoreSsmParam}
+            - Sid: WriteJourneyApiLogs
+              Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource:
+                - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fogmode-journey-api-${EnvironmentName}:*
+      Events:
+        StationsSearch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/stations/search
+            Method: GET
+        TrainsBetween:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/trains/between
+            Method: GET
+        CreateJourney:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys
+            Method: POST
+        ListJourneys:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys
+            Method: GET
+        GetJourney:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys/{journey_id}
+            Method: GET
+        RefreshJourney:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys/{journey_id}/refresh
+            Method: POST
+        GetJourneyAlternatives:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys/{journey_id}/alternatives
+            Method: GET
+        PatchJourneyPreferences:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys/{journey_id}/preferences
+            Method: PATCH
+        DeleteJourney:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/journeys/{journey_id}
+            Method: DELETE
+        ListAlerts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/alerts
+            Method: GET
+        MonitorStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/monitor/status
+            Method: GET
+        HealthCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref FogModeHttpApi
+            Path: /v1/health
+            Method: GET
+
+  AltFinderLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-alt-finder-${EnvironmentName}
+      RetentionInDays: 14
+
+  AltFinderFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: AltFinderLogGroup
+    Properties:
+      FunctionName: !Sub fogmode-alt-finder-${EnvironmentName}
+      CodeUri: .
+      Handler: fogmode.handlers.alt_finder_handler.lambda_handler
+      Description: Step Functions branch finding schedule-verified onward train alternatives.
+      Policies:
+        - Statement:
+            - Sid: WriteAltFinderLogs
+              Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource:
+                - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fogmode-alt-finder-${EnvironmentName}:*
+
+  WeatherContextLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-weather-context-${EnvironmentName}
+      RetentionInDays: 14
+
+  WeatherContextFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: WeatherContextLogGroup
+    Properties:
+      FunctionName: !Sub fogmode-weather-context-${EnvironmentName}
+      CodeUri: .
+      Handler: fogmode.handlers.weather_context.lambda_handler
+      Description: Step Functions branch fetching isolated Open-Meteo visibility and fog context.
+      Policies:
+        - Statement:
+            - Sid: WeatherCacheAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+              Resource:
+                - !GetAtt FogModeCoreTable.Arn
+            - Sid: WriteWeatherLogs
+              Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource:
+                - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fogmode-weather-context-${EnvironmentName}:*
+
+  AlertDispatchLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-alert-dispatch-${EnvironmentName}
+      RetentionInDays: 14
+
+  AlertDispatchFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: AlertDispatchLogGroup
+    Properties:
+      FunctionName: !Sub fogmode-alert-dispatch-${EnvironmentName}
+      CodeUri: .
+      Handler: fogmode.handlers.alert_dispatch.lambda_handler
+      Description: Step Functions final alert dispatch with anti-spam, dedup lock, optional Bedrock Nova Lite, and SNS Email.
+      Environment:
+        Variables:
+          ALERT_SNS_TOPIC_ARN: !Ref FogModeAlertTopic
+          ENABLE_BEDROCK_BRIEFING: !Ref EnableBedrockBriefing
+      Policies:
+        - Statement:
+            - Sid: DynamoDBAlertAndDedupAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+              Resource:
+                - !GetAtt FogModeCoreTable.Arn
+            - Sid: PublishFogModeAlerts
+              Effect: Allow
+              Action:
+                - sns:Publish
+              Resource:
+                - !Ref FogModeAlertTopic
+            - !If
+              - UseBedrock
+              - Sid: OptionalBedrockNovaLiteBriefing
+                Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.nova-lite-v1:0
+              - !Ref AWS::NoValue
+            - Sid: WriteAlertDispatchLogs
+              Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource:
+                - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fogmode-alert-dispatch-${EnvironmentName}:*
+
+  RecoveryStateMachineLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/vendedlogs/states/fogmode-recovery-${EnvironmentName}
+      RetentionInDays: 14
+
+  FogModeRecoveryStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: !Sub FogModeRecoveryStateMachine-${EnvironmentName}
+      Type: STANDARD
+      Logging:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt RecoveryStateMachineLogGroup.Arn
+      Policies:
+        - Statement:
+            - Sid: InvokeRecoveryBranchLambdas
+              Effect: Allow
+              Action:
+                - lambda:InvokeFunction
+              Resource:
+                - !GetAtt AltFinderFunction.Arn
+                - !GetAtt WeatherContextFunction.Arn
+                - !GetAtt AlertDispatchFunction.Arn
+            - Sid: CloudWatchLogsDelivery
+              Effect: Allow
+              Action:
+                - logs:CreateLogDelivery
+                - logs:GetLogDelivery
+                - logs:UpdateLogDelivery
+                - logs:DeleteLogDelivery
+                - logs:ListLogDeliveries
+                - logs:PutResourcePolicy
+                - logs:DescribeResourcePolicies
+                - logs:DescribeLogGroups
+              Resource: "*"
+      Definition:
+        Comment: Parallel recovery workflow triggered only on risk worsening or >=20m delay jump.
+        StartAt: ParallelRecoveryContext
+        States:
+          ParallelRecoveryContext:
+            Type: Parallel
+            ResultPath: $.branches
+            Branches:
+              - StartAt: FindAlternatives
+                States:
+                  FindAlternatives:
+                    Type: Task
+                    Resource: !GetAtt AltFinderFunction.Arn
+                    TimeoutSeconds: 10
+                    Retry:
+                      - ErrorEquals:
+                          - Lambda.ServiceException
+                          - Lambda.SdkClientException
+                          - States.Timeout
+                        IntervalSeconds: 1
+                        MaxAttempts: 2
+                        BackoffRate: 2.0
+                    Catch:
+                      - ErrorEquals:
+                          - States.ALL
+                        ResultPath: $.error_info
+                        Next: AltFinderFallback
+                    End: true
+                  AltFinderFallback:
+                    Type: Pass
+                    Result:
+                      alternatives: []
+                      degraded: true
+                    End: true
+              - StartAt: FetchWeatherContext
+                States:
+                  FetchWeatherContext:
+                    Type: Task
+                    Resource: !GetAtt WeatherContextFunction.Arn
+                    TimeoutSeconds: 8
+                    Retry:
+                      - ErrorEquals:
+                          - Lambda.ServiceException
+                          - Lambda.SdkClientException
+                          - States.Timeout
+                        IntervalSeconds: 1
+                        MaxAttempts: 2
+                        BackoffRate: 2.0
+                    Catch:
+                      - ErrorEquals:
+                          - States.ALL
+                        ResultPath: $.error_info
+                        Next: WeatherFallback
+                    End: true
+                  WeatherFallback:
+                    Type: Pass
+                    Result:
+                      status: UNAVAILABLE
+                      fog_detected: false
+                    End: true
+            Next: DispatchAlert
+          DispatchAlert:
+            Type: Task
+            Resource: !GetAtt AlertDispatchFunction.Arn
+            TimeoutSeconds: 15
+            Retry:
+              - ErrorEquals:
+                  - Lambda.ServiceException
+                  - Lambda.SdkClientException
+                  - States.Timeout
+                IntervalSeconds: 2
+                MaxAttempts: 2
+                BackoffRate: 2.0
+            End: true
+
+  MonitorWorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/fogmode-monitor-worker-${EnvironmentName}
+      RetentionInDays: 14
+
+  MonitorWorkerFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: MonitorWorkerLogGroup
+    Properties:
+      FunctionName: !Sub fogmode-monitor-worker-${EnvironmentName}
+      CodeUri: .
+      Handler: fogmode.handlers.monitor_worker.lambda_handler
+      Description: 5-minute EventBridge Scheduler polling worker querying sparse ActivePollingIndex.
+      Environment:
+        Variables:
+          RECOVERY_STATE_MACHINE_ARN: !Ref FogModeRecoveryStateMachine
+      Policies:
+        - Statement:
+            - Sid: DynamoDBPollingAndCacheAccess
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:Query
+              Resource:
+                - !GetAtt FogModeCoreTable.Arn
+                - !Sub ${FogModeCoreTable.Arn}/index/ActivePollingIndex
+            - Sid: ReadRailCoreSsmKey
+              Effect: Allow
+              Action:
+                - ssm:GetParameter
+              Resource:
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RailCoreSsmParam}
+            - Sid: StartRecoveryStateMachine
+              Effect: Allow
+              Action:
+                - states:StartExecution
+              Resource:
+                - !Ref FogModeRecoveryStateMachine
+            - Sid: WriteMonitorWorkerLogs
+              Effect: Allow
+              Action:
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource:
+                - !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/fogmode-monitor-worker-${EnvironmentName}:*
+
+  MonitorSchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: InvokeMonitorWorkerOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lambda:InvokeFunction
+                Resource:
+                  - !GetAtt MonitorWorkerFunction.Arn
+
+  MonitorFiveMinSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub fogmode-monitor-5m-${EnvironmentName}
+      ScheduleExpression: rate(5 minutes)
+      ScheduleExpressionTimezone: Asia/Kolkata
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      Target:
+        Arn: !GetAtt MonitorWorkerFunction.Arn
+        RoleArn: !GetAtt MonitorSchedulerRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for Fog Mode HTTP API (use as NEXT_PUBLIC_API_BASE_URL)
+    Value: !Sub https://${FogModeHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  HttpApiUrl:
+    Description: Base URL for Fog Mode HTTP API (alias)
+    Value: !Sub https://${FogModeHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  FogModeCoreTableName:
+    Description: Single-table DynamoDB table name
+    Value: !Ref FogModeCoreTable
+  RecoveryStateMachineArn:
+    Description: Standard Step Functions recovery workflow ARN
+    Value: !Ref FogModeRecoveryStateMachine
+  AlertTopicArn:
+    Description: SNS topic ARN for Fog Mode email alerts
+    Value: !Ref FogModeAlertTopic

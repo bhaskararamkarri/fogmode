@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8.0,<10.0
+moto[dynamodb,ssm,sns,stepfunctions]>=5.0,<6.0
+cfn-lint>=1.0,<2.0
+pyyaml>=6.0,<7.0
