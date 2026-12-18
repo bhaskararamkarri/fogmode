@@ -17,14 +17,14 @@ function StationPicker({
   onSelect: (s: StationInfo) => void;
 }) {
   const [query, setQuery] = useState(
-    value ? `${value.code} - ${value.name}` : ""
+    value ? `${value.name} (${value.code})` : ""
   );
   const [results, setResults] = useState<StationInfo[]>([]);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (value) {
-      setQuery(`${value.code} - ${value.name}`);
+      setQuery(`${value.name} (${value.code})`);
     }
   }, [value]);
 
@@ -51,14 +51,14 @@ function StationPicker({
       <div className="relative mt-2">
         <Search
           className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#6b7487] dark:text-[#7a8296]"
-          strokeWidth={1.5}
+          strokeWidth={1.6}
         />
         <input
           type="text"
           value={query}
           onChange={(e) => handleChange(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder="Search station"
+          placeholder="Search station name or code"
           className="h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] pl-9 pr-3 text-[14px] text-[#111827] outline-none transition-colors duration-150 ease-ops focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:text-[#eef0f5] dark:focus:border-[#e5942d]"
         />
       </div>
@@ -70,17 +70,16 @@ function StationPicker({
                 type="button"
                 onClick={() => {
                   onSelect(st);
-                  setQuery(`${st.code} - ${st.name}`);
+                  setQuery(`${st.name} (${st.code})`);
                   setOpen(false);
                 }}
                 className="flex h-9 w-full items-center justify-between px-3 text-left text-[13px] hover:bg-[#eceff4] dark:hover:bg-[#232936]"
               >
                 <span className="truncate">
-                  <span className="font-mono font-medium">{st.code}</span> ·{" "}
-                  {st.name}
+                  {st.name} <span className="font-mono">({st.code})</span>
                 </span>
-                <span className="ml-2 shrink-0 font-mono text-[12px] text-[#6b7487] tabular-nums dark:text-[#7a8296]">
-                  {st.platforms} PF{st.nsg1 ? " · NSG-1" : ""}
+                <span className="ml-2 shrink-0 text-[12px] text-[#6b7487] tabular-nums dark:text-[#7a8296]">
+                  {st.platforms} platforms
                 </span>
               </button>
             </li>
@@ -95,7 +94,7 @@ export default function PlanJourneyPage() {
   const router = useRouter();
   const [fromStation, setFromStation] = useState<StationInfo | null>({
     code: "GNT",
-    name: "GUNTUR JN",
+    name: "Guntur",
     state: "",
     zone: "",
     lat: 16.3,
@@ -107,7 +106,7 @@ export default function PlanJourneyPage() {
   });
   const [junctionStation, setJunctionStation] = useState<StationInfo | null>({
     code: "BZA",
-    name: "VIJAYAWADA JN",
+    name: "Vijayawada",
     state: "",
     zone: "",
     lat: 16.51,
@@ -119,7 +118,7 @@ export default function PlanJourneyPage() {
   });
   const [toStation, setToStation] = useState<StationInfo | null>({
     code: "SC",
-    name: "SECUNDERABAD JN",
+    name: "Hyderabad (Secunderabad)",
     state: "",
     zone: "",
     lat: 17.43,
@@ -130,7 +129,7 @@ export default function PlanJourneyPage() {
     redevelopment: true,
   });
 
-  const [travelDate, setTravelDate] = useState("2026-12-17");
+  const [travelDate, setTravelDate] = useState("2026-12-18");
   const [leg1Trains, setLeg1Trains] = useState<TrainSummary[]>([]);
   const [leg2Trains, setLeg2Trains] = useState<TrainSummary[]>([]);
   const [leg1TrainNo, setLeg1TrainNo] = useState("17256");
@@ -139,7 +138,6 @@ export default function PlanJourneyPage() {
   const [linkedPnr, setLinkedPnr] = useState(false);
   const [mode, setMode] = useState<JourneyMode>("DEMO");
   const [email, setEmail] = useState("traveler@fogmode.in");
-  const [channels, setChannels] = useState<string[]>(["EMAIL", "IN_APP"]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -174,16 +172,10 @@ export default function PlanJourneyPage() {
   }, [junctionStation, toStation, travelDate, leg2TrainNo]);
 
   const platforms = junctionStation?.platforms ?? 3;
-  const baseMtt = platforms <= 5 ? 10 : platforms <= 12 ? 15 : 20;
-  const platformPenalty = samePlatform ? 0 : 5;
-  const crowdPenalty = junctionStation?.crowd_penalty ?? 0;
-  const effectiveMtt = baseMtt + platformPenalty + crowdPenalty;
-
-  function toggleChannel(ch: string) {
-    setChannels((prev) =>
-      prev.includes(ch) ? prev.filter((c) => c !== ch) : [...prev, ch]
-    );
-  }
+  const baseWalking = platforms <= 5 ? 10 : platforms <= 12 ? 15 : 20;
+  const platformChange = samePlatform ? 0 : 5;
+  const crowdTime = junctionStation?.crowd_penalty ?? 0;
+  const totalWalkingMins = baseWalking + platformChange + crowdTime;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -204,7 +196,7 @@ export default function PlanJourneyPage() {
         monitoring_active: true,
         preferences: {
           email: email || null,
-          channels,
+          channels: email ? ["EMAIL", "IN_APP"] : ["IN_APP"],
         },
         demo_overrides:
           mode === "DEMO"
@@ -218,7 +210,7 @@ export default function PlanJourneyPage() {
       });
       router.push(`/journeys/${created.journey_id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create journey");
+      setError(err instanceof Error ? err.message : "Could not save trip");
       setSubmitting(false);
     }
   }
@@ -226,12 +218,12 @@ export default function PlanJourneyPage() {
   return (
     <div className="animate-ops-enter space-y-6">
       <div>
-        <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em]">
-          Plan protected journey
+        <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] sm:text-[30px]">
+          Plan trip
         </h1>
-        <p className="mt-2 text-[14px] text-[#4b5565] dark:text-[#a3a9b8]">
-          Select both train legs, interchange transfer assumptions, IRCTC PNR
-          linkage, and telemetry source
+        <p className="mt-1.5 text-[15px] text-[#4b5565] dark:text-[#a3a9b8]">
+          Pick your stations and trains. We&apos;ll tell you how much walking
+          time you need and watch for delays.
         </p>
       </div>
 
@@ -239,17 +231,17 @@ export default function PlanJourneyPage() {
         <div className="space-y-6 rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] lg:col-span-8">
           <div className="grid gap-4 sm:grid-cols-3">
             <StationPicker
-              label="Origin station"
+              label="Start station"
               value={fromStation}
               onSelect={setFromStation}
             />
             <StationPicker
-              label="Interchange junction"
+              label="Middle station"
               value={junctionStation}
               onSelect={setJunctionStation}
             />
             <StationPicker
-              label="Destination"
+              label="End station"
               value={toStation}
               onSelect={setToStation}
             />
@@ -258,19 +250,19 @@ export default function PlanJourneyPage() {
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
-                Travel date (IST)
+                Travel date
               </label>
               <input
                 type="date"
                 value={travelDate}
                 onChange={(e) => setTravelDate(e.target.value)}
-                className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 font-mono text-[14px] tabular-nums outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 text-[14px] tabular-nums outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
               />
             </div>
 
             <div>
               <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
-                Leg 1 train ({fromStation?.code} → {junctionStation?.code})
+                Train 1
               </label>
               <select
                 value={leg1TrainNo}
@@ -288,7 +280,7 @@ export default function PlanJourneyPage() {
 
             <div>
               <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
-                Leg 2 train ({junctionStation?.code} → {toStation?.code})
+                Train 2
               </label>
               <select
                 value={leg2TrainNo}
@@ -306,175 +298,181 @@ export default function PlanJourneyPage() {
           </div>
 
           <div className="grid gap-4 border-t border-[#111827]/[0.08] pt-6 dark:border-[#eef0f5]/[0.08] sm:grid-cols-2">
-            <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]">
+            <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[14px] font-medium">
-                  IRCTC PNR linkage
+                  Booked on the same ticket?
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setLinkedPnr(!linkedPnr)}
-                  className="h-8 rounded-[6px] border border-[#111827]/[0.10] bg-[#ffffff] px-3 font-mono text-[12px] font-medium dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c]"
-                >
-                  {linkedPnr ? "Linked PNR" : "Unlinked PNRs"}
-                </button>
+                <div className="inline-flex rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] p-0.5 dark:border-[#eef0f5]/[0.10] dark:bg-[#0b0d14]">
+                  <button
+                    type="button"
+                    onClick={() => setLinkedPnr(true)}
+                    className={`rounded-[6px] px-3 py-1 text-[12px] transition-colors ${
+                      linkedPnr
+                        ? "bg-[#111827] font-medium text-[#ffffff] dark:bg-[#eef0f5] dark:text-[#0b0d14]"
+                        : "text-[#6b7487] dark:text-[#8b93a7]"
+                    }`}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLinkedPnr(false)}
+                    className={`rounded-[6px] px-3 py-1 text-[12px] transition-colors ${
+                      !linkedPnr
+                        ? "bg-[#111827] font-medium text-[#ffffff] dark:bg-[#eef0f5] dark:text-[#0b0d14]"
+                        : "text-[#6b7487] dark:text-[#8b93a7]"
+                    }`}
+                  >
+                    No
+                  </button>
+                </div>
               </div>
-              <p className="mt-2 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
+              <p className="mt-2 text-[12px] leading-[18px] text-[#4b5565] dark:text-[#a3a9b8]">
                 {linkedPnr
-                  ? "Linked PNRs: File IRCTC TDR within 3 hours after Leg 1 arrives at the interchange if missed."
-                  : "Unlinked PNRs: Leg 2 forfeits 100% fare unless cancelled at least 4 hours before scheduled departure."}
+                  ? "Booked together: Railways lets you claim a refund within 3 hours after Train 1 reaches the station."
+                  : "Booked separately: cancel Train 2 at least 4 hours early to get your money back."}
               </p>
             </div>
 
-            <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]">
+            <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[14px] font-medium">
-                  Telemetry source
-                </span>
-                <div className="flex rounded-[6px] border border-[#111827]/[0.10] bg-[#ffffff] p-0.5 dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c]">
+                <span className="text-[14px] font-medium">Data mode</span>
+                <div className="inline-flex rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] p-0.5 dark:border-[#eef0f5]/[0.10] dark:bg-[#0b0d14]">
                   {(["LIVE", "DEMO"] as JourneyMode[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setMode(m)}
-                      className={`h-7 rounded-[4px] px-2.5 font-mono text-[12px] font-medium transition-colors duration-150 ease-ops ${
+                      className={`rounded-[6px] px-3 py-1 text-[12px] transition-colors ${
                         mode === m
-                          ? "bg-[#111827] text-[#ffffff] dark:bg-[#eef0f5] dark:text-[#0b0d14]"
-                          : "text-[#6b7487] dark:text-[#7a8296]"
+                          ? m === "DEMO"
+                            ? "bg-[#e5942d] font-medium text-[#0b0d14]"
+                            : "bg-[#111827] font-medium text-[#ffffff] dark:bg-[#eef0f5] dark:text-[#0b0d14]"
+                          : "text-[#6b7487] dark:text-[#8b93a7]"
                       }`}
                     >
-                      {m === "DEMO" ? "Demo sim" : "Live"}
+                      {m === "DEMO" ? "Demo test" : "Live"}
                     </button>
                   ))}
                 </div>
               </div>
-              <p className="mt-2 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
+              <p className="mt-2 text-[12px] leading-[18px] text-[#4b5565] dark:text-[#a3a9b8]">
                 {mode === "DEMO"
-                  ? "Enables the interactive Demo Fog & Telemetry Simulator drawer with explicit simulated provenance."
-                  : "Reads live RailCore telemetry via SSM SecureString key and 300s DynamoDB cache."}
+                  ? "Demo test mode lets you test fake fog delays safely without affecting real journeys."
+                  : "Checks live train running times every 5 minutes automatically."}
               </p>
             </div>
           </div>
 
-          <div className="grid gap-4 border-t border-[#111827]/[0.08] pt-6 dark:border-[#eef0f5]/[0.08] sm:grid-cols-2">
-            <div>
+          <div className="grid items-end gap-4 border-t border-[#111827]/[0.08] pt-6 dark:border-[#eef0f5]/[0.08] sm:grid-cols-12">
+            <div className="sm:col-span-7">
               <label className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
-                Alert email (Amazon SNS)
+                Your email for warnings
               </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
                 className="mt-2 h-10 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 text-[14px] outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:focus:border-[#e5942d]"
               />
             </div>
 
-            <div>
-              <span className="block text-[13px] font-medium text-[#4b5565] dark:text-[#a3a9b8]">
-                Notification channels
-              </span>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {[
-                  { id: "EMAIL", label: "Email" },
-                  { id: "IN_APP", label: "In-app" },
-                ].map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => toggleChannel(ch.id)}
-                    className={`h-9 rounded-[8px] border px-3 font-mono text-[12px] font-medium transition-colors duration-150 ease-ops ${
-                      channels.includes(ch.id)
-                        ? "border-[#b45309] bg-[#b45309]/10 text-[#b45309] dark:border-[#e5942d] dark:bg-[#e5942d]/15 dark:text-[#e5942d]"
-                        : "border-[#111827]/[0.10] text-[#6b7487] dark:border-[#eef0f5]/[0.10] dark:text-[#7a8296]"
-                    }`}
-                  >
-                    {ch.label}
-                  </button>
-                ))}
-                <span
-                  title="TRAI DLT registration required for India SMS in production"
-                  className="inline-flex h-9 items-center rounded-[8px] border border-dashed border-[#111827]/[0.12] px-3 font-mono text-[12px] text-[#6b7487] dark:border-[#eef0f5]/[0.12] dark:text-[#7a8296]"
-                >
-                  SMS DLT-ready
-                </span>
-              </div>
+            <div className="sm:col-span-5">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-[#111827] px-5 text-[15px] font-medium text-[#ffffff] transition-colors duration-150 ease-ops hover:bg-[#1f2937] disabled:opacity-60 dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
+              >
+                <ShieldCheck className="h-4 w-4 text-[#16a34a]" strokeWidth={2} />
+                <span>{submitting ? "Saving trip..." : "Protect My Trip"}</span>
+              </button>
             </div>
           </div>
 
           {error && (
             <div className="flex items-center gap-2 rounded-[8px] border border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-[13px] text-[#dc2626] dark:border-[#e5484d]/30 dark:text-[#e5484d]">
-              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.5} />
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
               <span>{error}</span>
             </div>
           )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex h-11 items-center gap-2 rounded-[8px] bg-[#111827] px-5 text-[14px] font-medium text-[#ffffff] transition-colors duration-150 ease-ops hover:bg-[#1f2937] disabled:opacity-60 dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
-          >
-            <ShieldCheck className="h-4 w-4" strokeWidth={1.5} />
-            <span>
-              {submitting ? "Arming protection" : "Activate connection protection"}
-            </span>
-          </button>
         </div>
 
-        <aside className="space-y-6 rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[18px] font-medium">Auto MTT preview</h2>
-            <div className="flex items-center gap-2 font-mono text-[13px] text-[#b45309] dark:text-[#e5942d]">
+        {/* Station Walking Time Card */}
+        <aside className="space-y-5 rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] lg:col-span-4">
+          <div>
+            <div className="flex items-center justify-between gap-2 text-[13px] font-medium text-[#b45309] dark:text-[#e5942d]">
+              <span>
+                {junctionStation?.name} ({junctionStation?.code})
+              </span>
               <RouteMark className="h-3 w-6" />
-              <span>{junctionStation?.code}</span>
+            </div>
+            <h2 className="mt-1 text-[22px] font-medium tracking-[-0.015em]">
+              Station walking time: {totalWalkingMins} mins
+            </h2>
+            <p className="mt-2 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
+              This is the safe time needed to get off Train 1, walk across
+              platforms, and board Train 2.
+            </p>
+          </div>
+
+          <div className="space-y-2.5 border-t border-[#111827]/[0.08] pt-4 text-[13px] dark:border-[#eef0f5]/[0.08]">
+            <div className="flex items-center justify-between">
+              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
+                Station size ({platforms} platforms)
+              </span>
+              <span className="font-medium tabular-nums">
+                {baseWalking} mins
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
+                Changing platforms
+              </span>
+              <span className="font-medium tabular-nums">
+                +{platformChange} mins
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
+                Busy station crowd
+              </span>
+              <span className="font-medium tabular-nums">+{crowdTime} mins</span>
             </div>
           </div>
 
-          <div className="space-y-3 font-mono text-[13px] tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
-                Platforms ({platforms})
-              </span>
-              <span>{baseMtt}m base</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
-                Platform transfer
-              </span>
-              <span>+{platformPenalty}m</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#4b5565] dark:text-[#a3a9b8]">
-                Crowd ({junctionStation?.nsg1 ? "NSG-1 hub" : "Standard"})
-              </span>
-              <span>+{crowdPenalty}m</span>
-            </div>
-            <div className="flex justify-between border-t border-[#111827]/[0.08] pt-3 text-[15px] font-medium dark:border-[#eef0f5]/[0.08]">
-              <span>Effective MTT</span>
-              <span className="text-[#b45309] dark:text-[#e5942d]">
-                {effectiveMtt}m
-              </span>
-            </div>
-          </div>
-
-          <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-3 text-[13px] dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]">
+          <label className="flex cursor-pointer items-center gap-3 rounded-[10px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-3 text-[13px] dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
             <input
               type="checkbox"
               checked={samePlatform}
               onChange={(e) => setSamePlatform(e.target.checked)}
               className="h-4 w-4 rounded"
             />
-            <span>Same-platform transfer confirmed (removes +5m penalty)</span>
+            <span>My trains are on the same platform (saves 5 mins)</span>
           </label>
 
-          <div className="border-t border-[#111827]/[0.08] pt-4 text-[13px] dark:border-[#eef0f5]/[0.08]">
-            <div className="font-medium text-[#111827] dark:text-[#eef0f5]">
-              Classification thresholds
-            </div>
-            <ul className="mt-2 space-y-1.5 font-mono text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
-              <li>Safe: net buffer &ge; +15m</li>
-              <li>At risk: 0m to +14m</li>
-              <li>High risk: -5m to -1m</li>
-              <li>Missed: &lt; -5m or raw &le; 0m</li>
+          <div className="rounded-[10px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-3.5 text-[13px] dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
+            <div className="font-medium">What our labels mean</div>
+            <ul className="mt-2 space-y-1.5 text-[12px]">
+              <li className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#30a46c]" />
+                <span>
+                  <strong>You will make it!</strong> — 15+ mins extra
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#e5942d]" />
+                <span>
+                  <strong>Hurry — tight!</strong> — 0 to 14 mins extra
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#e5484d]" />
+                <span>
+                  <strong>You&apos;ll miss Train 2</strong> — No time left
+                </span>
+              </li>
             </ul>
           </div>
         </aside>

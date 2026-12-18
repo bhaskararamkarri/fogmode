@@ -2,19 +2,22 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, Trash2 } from "lucide-react";
-import {
-  FreshnessBadge,
-  ProvenanceBadge,
-  RiskBadge,
-} from "@/components/Badges";
-import {
-  deleteJourney,
-  formatIstDateTime,
-  getMonitorStatus,
-  refreshJourney,
-} from "@/lib/api";
+import { RefreshCw, RotateCw, Trash2 } from "lucide-react";
+import { RiskBadge } from "@/components/Badges";
+import { deleteJourney, getMonitorStatus, refreshJourney } from "@/lib/api";
 import type { MonitorStatusResponse } from "@/lib/types";
+
+function formatTimeLeft(minutes: number) {
+  if (minutes >= 15) return `+${minutes} mins extra`;
+  if (minutes >= 0) return `${minutes} mins left`;
+  return `${Math.abs(minutes)} mins short`;
+}
+
+function formatUpdated(ageMinutes: number, provenance: string) {
+  const source = provenance.includes("SIMULATED") ? "Demo test" : "Live data";
+  const when = ageMinutes <= 1 ? "Just now" : `${ageMinutes} mins ago`;
+  return `${when} · ${source}`;
+}
 
 export default function MonitorDashboardPage() {
   const [status, setStatus] = useState<MonitorStatusResponse | null>(null);
@@ -29,7 +32,7 @@ export default function MonitorDashboardPage() {
       setError(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Failed to fetch fleet status"
+        err instanceof Error ? err.message : "Could not load your saved trips"
       );
     } finally {
       setLoading(false);
@@ -40,14 +43,14 @@ export default function MonitorDashboardPage() {
     loadStatus();
   }, [loadStatus]);
 
-  async function handleRefresh(journeyId: string) {
+  async function handleCheckNow(journeyId: string) {
     setBusyId(journeyId);
     setError(null);
     try {
       await refreshJourney(journeyId);
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Refresh failed");
+      setError(err instanceof Error ? err.message : "Could not check right now");
     } finally {
       setBusyId(null);
     }
@@ -67,57 +70,34 @@ export default function MonitorDashboardPage() {
     <div className="animate-ops-enter space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em]">
-            Fleet monitor
+          <h1 className="text-[28px] font-medium leading-[1.15] tracking-[-0.02em] sm:text-[30px]">
+            My Saved Trips
           </h1>
-          <p className="mt-2 text-[14px] text-[#4b5565] dark:text-[#a3a9b8]">
-            Active journeys in sparse DynamoDB{" "}
-            <code className="font-mono text-[13px]">ActivePollingIndex</code>{" "}
-            checked every 5 minutes
+          <p className="mt-1.5 text-[15px] text-[#4b5565] dark:text-[#a3a9b8]">
+            We check your trains every 5 minutes and show if you will catch
+            your next train.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadStatus}
-          className="inline-flex h-9 items-center gap-2 rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] px-3 text-[13px] font-medium transition-colors duration-150 ease-ops hover:bg-[#eceff4] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:hover:bg-[#1a1e28]"
-        >
-          <RefreshCw
-            className="h-4 w-4 text-[#6b7487] dark:text-[#7a8296]"
-            strokeWidth={1.5}
-          />
-          <span>Reload fleet</span>
-        </button>
-      </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadStatus}
+            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#111827]/[0.10] bg-[#ffffff] px-3.5 text-[13px] font-medium transition-colors duration-150 ease-ops hover:bg-[#eceff4] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:hover:bg-[#1a1e28]"
+          >
+            <RefreshCw
+              className="h-4 w-4 text-[#6b7487] dark:text-[#7a8296]"
+              strokeWidth={1.6}
+            />
+            <span>Reload</span>
+          </button>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#ffffff] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[12px] text-[#6b7487] dark:text-[#7a8296]">
-            Last EventBridge sweep
-          </div>
-          <div className="mt-2 font-mono text-[16px] font-medium tabular-nums">
-            {status?.last_sweep?.last_sweep_at_ist
-              ? formatIstDateTime(status.last_sweep.last_sweep_at_ist)
-              : "Awaiting 5m sweep"}
-          </div>
-        </div>
-
-        <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#ffffff] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[12px] text-[#6b7487] dark:text-[#7a8296]">
-            Active polling count (GSI1)
-          </div>
-          <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums">
-            {status?.active_polling_count ?? 0}
-          </div>
-        </div>
-
-        <div className="rounded-[12px] border border-[#111827]/[0.08] bg-[#ffffff] p-4 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[12px] text-[#6b7487] dark:text-[#7a8296]">
-            Tracked user journeys
-          </div>
-          <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums">
-            {status?.user_journeys.length ?? 0}
-          </div>
+          <Link
+            href="/plan"
+            className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#111827] px-4 text-[14px] font-medium text-[#ffffff] transition-colors hover:bg-[#1f2937] dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
+          >
+            <span>+ Add another trip</span>
+          </Link>
         </div>
       </div>
 
@@ -128,96 +108,109 @@ export default function MonitorDashboardPage() {
       )}
 
       {loading ? (
-        <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-8 text-center font-mono text-[13px] text-[#6b7487] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#7a8296]">
-          Loading fleet telemetry
+        <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-8 text-center text-[14px] text-[#6b7487] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#7a8296]">
+          Loading your trips...
         </div>
       ) : (
         <div className="overflow-x-auto rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-[#111827]/[0.08] bg-[#f5f7fa] text-[12px] font-medium text-[#6b7487] dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28] dark:text-[#7a8296]">
+          <table className="w-full text-left text-[14px]">
+            <thead className="border-b border-[#111827]/[0.08] bg-[#f5f7fa] text-[12px] font-medium text-[#6b7487] dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24] dark:text-[#8b93a7]">
               <tr>
-                <th className="px-4 py-3 font-medium">Corridor</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium">Provenance</th>
-                <th className="px-4 py-3 font-medium">Freshness</th>
-                <th className="px-4 py-3 text-right font-medium">Net buffer</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="px-6 py-3.5 font-medium">Route</th>
+                <th className="px-6 py-3.5 font-medium">Status</th>
+                <th className="px-6 py-3.5 font-medium">Time left</th>
+                <th className="px-6 py-3.5 font-medium">Updated</th>
+                <th className="px-6 py-3.5 text-right font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#111827]/[0.08] dark:divide-[#eef0f5]/[0.08]">
               {(status?.user_journeys || []).length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-[#4b5565] dark:text-[#a3a9b8]"
+                    colSpan={5}
+                    className="px-6 py-10 text-center text-[#4b5565] dark:text-[#a3a9b8]"
                   >
-                    No journeys tracked yet.{" "}
+                    You don&apos;t have any saved trips yet.{" "}
                     <Link
                       href="/plan"
-                      className="text-[#b45309] hover:underline dark:text-[#e5942d]"
+                      className="font-medium text-[#b45309] hover:underline dark:text-[#e5942d]"
                     >
-                      Plan a journey
+                      Plan a trip
                     </Link>{" "}
-                    or launch the GNT → BZA → SC demo.
+                    or try the 1-Click Demo on the Home page.
                   </td>
                 </tr>
               ) : (
-                status!.user_journeys.map((j) => (
-                  <tr
-                    key={j.journey_id}
-                    className="transition-colors duration-150 ease-ops hover:bg-[#f5f7fa] dark:hover:bg-[#1a1e28]/60"
-                  >
-                    <td className="px-4 py-3">
-                      <Link
-                        href={`/journeys/${j.journey_id}`}
-                        className="font-mono font-medium text-[#b45309] hover:underline dark:text-[#e5942d]"
+                status!.user_journeys.map((j) => {
+                  const timeLeftColor =
+                    j.risk.risk_status === "SAFE"
+                      ? "text-[#15803d] dark:text-[#5ad297]"
+                      : j.risk.risk_status === "MISSED"
+                      ? "text-[#dc2626] dark:text-[#ff8787]"
+                      : "text-[#b45309] dark:text-[#f5b963]";
+
+                  return (
+                    <tr
+                      key={j.journey_id}
+                      className="transition-colors duration-150 ease-ops hover:bg-[#f5f7fa]/70 dark:hover:bg-[#161a24]"
+                    >
+                      <td className="px-6 py-4">
+                        <Link
+                          href={`/journeys/${j.journey_id}`}
+                          className="font-medium text-[#111827] hover:text-[#b45309] hover:underline dark:text-[#eef0f5] dark:hover:text-[#e5942d]"
+                        >
+                          {j.leg1.from_station} → {j.junction_code} →{" "}
+                          {j.leg2.to_station}
+                        </Link>
+                        <div className="mt-0.5 text-[12px] text-[#6b7487] tabular-nums dark:text-[#8b93a7]">
+                          Train {j.leg1.train_no} → Train {j.leg2.train_no} ·{" "}
+                          {j.travel_date}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <RiskBadge status={j.risk.risk_status} />
+                      </td>
+                      <td
+                        className={`px-6 py-4 font-mono text-[14px] font-medium tabular-nums ${timeLeftColor}`}
                       >
-                        {j.leg1.from_station} → {j.junction_code} →{" "}
-                        {j.leg2.to_station}
-                      </Link>
-                      <div className="mt-0.5 font-mono text-[12px] text-[#6b7487] tabular-nums dark:text-[#7a8296]">
-                        {j.leg1.train_no} / {j.leg2.train_no} · {j.travel_date}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <RiskBadge status={j.risk.risk_status} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <ProvenanceBadge provenance={j.telemetry.provenance} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <FreshnessBadge
-                        tier={j.risk.freshness_tier}
-                        ageMinutes={j.telemetry.data_age_minutes}
-                      />
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-medium tabular-nums">
-                      {j.risk.net_buffer_minutes >= 0 ? "+" : ""}
-                      {j.risk.net_buffer_minutes}m
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={busyId === j.journey_id}
-                          onClick={() => handleRefresh(j.journey_id)}
-                          className="h-8 rounded-[6px] border border-[#111827]/[0.10] px-2.5 text-[12px] font-medium hover:bg-[#eceff4] disabled:opacity-50 dark:border-[#eef0f5]/[0.10] dark:hover:bg-[#1a1e28]"
-                        >
-                          Refresh
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === j.journey_id}
-                          onClick={() => handleDelete(j.journey_id)}
-                          aria-label={`Delete ${j.journey_id}`}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#111827]/[0.10] text-[#dc2626] hover:bg-[#dc2626]/10 dark:border-[#eef0f5]/[0.10] dark:text-[#e5484d]"
-                        >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                        {formatTimeLeft(j.risk.net_buffer_minutes)}
+                      </td>
+                      <td className="px-6 py-4 text-[13px] text-[#4b5565] dark:text-[#a3a9b8]">
+                        {formatUpdated(
+                          j.telemetry.data_age_minutes,
+                          j.telemetry.provenance
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busyId === j.journey_id}
+                            onClick={() => handleCheckNow(j.journey_id)}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3 text-[13px] font-medium hover:bg-[#eceff4] disabled:opacity-50 dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:hover:bg-[#232936]"
+                          >
+                            <RotateCw
+                              className={`h-3.5 w-3.5 ${
+                                busyId === j.journey_id ? "animate-spin" : ""
+                              }`}
+                              strokeWidth={1.7}
+                            />
+                            <span>Check now</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === j.journey_id}
+                            onClick={() => handleDelete(j.journey_id)}
+                            aria-label={`Delete trip ${j.journey_id}`}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#111827]/[0.10] text-[#6b7487] hover:bg-[#dc2626]/10 hover:text-[#dc2626] dark:border-[#eef0f5]/[0.10] dark:text-[#8b93a7] dark:hover:text-[#e5484d]"
+                          >
+                            <Trash2 className="h-4 w-4" strokeWidth={1.6} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

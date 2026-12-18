@@ -16,9 +16,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Fog Mode — Train Connection Protection",
+  title: "Fog Mode — Will You Catch Your Next Train?",
   description:
-    "Deterministic IST transfer feasibility, telemetry freshness scoring, IRCTC cutoff tracking, and schedule-verified onward alternatives.",
+    "Fog Mode watches your first train and warns you early before you miss your second train.",
 };
 
 export default function RootLayout({
