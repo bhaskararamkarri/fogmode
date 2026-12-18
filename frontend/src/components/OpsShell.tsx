@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell, Home, Moon, PlusCircle, Sun, TrainFront } from "lucide-react";
 import { RouteMark } from "@/components/RouteMark";
+import { listAlerts, listJourneys } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
@@ -15,14 +16,38 @@ const NAV_ITEMS = [
 
 export function OpsShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
+  const [alertCount, setAlertCount] = useState(0);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("fogmode-theme");
-    const isDark = saved ? saved === "dark" : true;
+    const isDark = saved ? saved === "dark" : false;
     setDark(isDark);
     document.documentElement.classList.toggle("dark", isDark);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([listAlerts("demo-user"), listJourneys("demo-user")])
+      .then(([res, jRes]) => {
+        if (!active) return;
+        const activeIds = new Set(
+          (jRes.journeys || []).map((j) => j.journey_id)
+        );
+        const keys = new Set(
+          (res.alerts || [])
+            .filter((a) => activeIds.size === 0 || activeIds.has(a.journey_id))
+            .map((a) => `${a.journey_id}-${a.new_risk}-${a.junction_code}`)
+        );
+        setAlertCount(keys.size);
+      })
+      .catch(() => {
+        if (active) setAlertCount(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   function toggleTheme() {
     const next = !dark;
@@ -32,20 +57,22 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fa] text-[#111827] dark:bg-[#0b0d14] dark:text-[#eef0f5]">
-      <header className="sticky top-0 z-30 border-b border-[#111827]/[0.08] bg-[#ffffff] dark:border-[#eef0f5]/[0.08] dark:bg-[#07080d]">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#f5f3ee] text-[#111622] dark:bg-[#0b0d14] dark:text-[#eef0f5]">
+      <header className="sticky top-0 z-30 border-b border-[#111622]/[0.07] bg-white/90 backdrop-blur-md dark:border-[#eef0f5]/[0.08] dark:bg-[#07080d]/95">
+        <div className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="flex items-center gap-3 text-[#111827] transition-opacity duration-150 ease-ops hover:opacity-80 dark:text-[#eef0f5]"
+            className="flex items-center gap-3 transition-opacity duration-150 ease-ops hover:opacity-85"
           >
-            <RouteMark className="h-3 w-7" />
-            <span className="text-[17px] font-medium leading-none tracking-[-0.01em]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#111622] text-white shadow-sm dark:bg-[#1a1e28]">
+              <RouteMark className="h-3 w-6" />
+            </span>
+            <span className="text-[18px] font-bold leading-none tracking-[-0.025em] text-[#111622] dark:text-[#eef0f5]">
               Fog Mode
             </span>
           </Link>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 rounded-full border border-[#111622]/[0.08] bg-[#f5f3ee]/85 p-1 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
@@ -56,41 +83,43 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`flex h-9 items-center gap-2 rounded-[8px] px-3.5 text-[14px] font-normal transition-colors duration-150 ease-ops ${
+                  className={`flex h-9 items-center gap-2 rounded-full px-3.5 text-[14px] transition-colors duration-150 ease-ops sm:px-4 ${
                     active
-                      ? "bg-[#eceff4] font-medium text-[#111827] dark:bg-[#1a1e28] dark:text-[#eef0f5] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                      : "text-[#4b5565] hover:bg-[#eceff4]/70 hover:text-[#111827] dark:text-[#a3a9b8] dark:hover:bg-[#11141c] dark:hover:text-[#eef0f5]"
+                      ? "bg-white font-semibold text-[#b45309] shadow-sm dark:bg-[#1a1e28] dark:text-[#f59e0b]"
+                      : "font-medium text-[#475569] hover:text-[#111622] dark:text-[#a3a9b8] dark:hover:text-[#eef0f5]"
                   }`}
                 >
-                  <Icon
-                    className="h-4 w-4 shrink-0 text-[#6b7487] dark:text-[#7a8296]"
-                    strokeWidth={1.6}
-                  />
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.85} />
                   <span className="hidden sm:inline">{item.label}</span>
+                  {item.href === "/alerts" && alertCount > 0 && (
+                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#dc2626] px-1.5 text-[11px] font-bold text-white tabular-nums">
+                      {alertCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              data-testid="theme-toggle"
-              aria-label="Toggle Light and Dark theme"
-              className="ml-2 flex h-9 items-center gap-2 rounded-[8px] border border-[#111827]/[0.08] bg-[#eceff4] px-3 text-[13px] font-normal text-[#4b5565] transition-colors duration-150 ease-ops hover:text-[#111827] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#a3a9b8] dark:hover:text-[#eef0f5]"
-            >
-              {dark ? (
-                <>
-                  <Sun className="h-4 w-4 text-[#7a8296]" strokeWidth={1.6} />
-                  <span className="hidden md:inline">Light</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="h-4 w-4 text-[#6b7487]" strokeWidth={1.6} />
-                  <span className="hidden md:inline">Dark</span>
-                </>
-              )}
-            </button>
           </nav>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            data-testid="theme-toggle"
+            aria-label="Toggle Light and Dark theme"
+            className="flex h-9 items-center gap-2 rounded-full border border-[#111622]/[0.12] bg-white px-3.5 text-[13px] font-semibold text-[#334155] transition-colors duration-150 ease-ops hover:bg-[#f5f3ee] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:text-[#a3a9b8] dark:hover:text-[#eef0f5]"
+          >
+            {dark ? (
+              <>
+                <Sun className="h-4 w-4 text-[#f59e0b]" strokeWidth={1.85} />
+                <span className="hidden md:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="h-4 w-4 text-[#475569]" strokeWidth={1.85} />
+                <span className="hidden md:inline">Dark</span>
+              </>
+            )}
+          </button>
         </div>
       </header>
 

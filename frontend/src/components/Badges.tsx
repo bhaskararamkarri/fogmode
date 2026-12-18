@@ -8,27 +8,27 @@ const RISK_LABEL: Record<RiskStatus, string> = {
 };
 
 const RISK_DOT: Record<RiskStatus, string> = {
-  SAFE: "bg-[#30a46c]",
-  AT_RISK: "bg-[#e5942d]",
-  HIGH_RISK: "bg-[#e5942d]",
-  MISSED: "bg-[#e5484d]",
+  SAFE: "bg-[#16a34a] dark:bg-[#30a46c]",
+  AT_RISK: "bg-[#d97706] dark:bg-[#e5942d]",
+  HIGH_RISK: "bg-[#d97706] dark:bg-[#e5942d]",
+  MISSED: "bg-[#dc2626] dark:bg-[#e5484d]",
 };
 
 const RISK_PILL: Record<RiskStatus, string> = {
-  SAFE: "border-[#16a34a]/30 bg-[#16a34a]/10 text-[#15803d] dark:border-[#30a46c]/30 dark:bg-[#30a46c]/15 dark:text-[#5ad297]",
+  SAFE: "border-[#16a34a]/25 bg-[#f0fdf4] text-[#15803d] dark:border-[#30a46c]/30 dark:bg-[#30a46c]/15 dark:text-[#5ad297]",
   AT_RISK:
-    "border-[#b45309]/30 bg-[#b45309]/10 text-[#b45309] dark:border-[#e5942d]/30 dark:bg-[#e5942d]/15 dark:text-[#f5b963]",
+    "border-[#d97706]/25 bg-[#fffbeb] text-[#b45309] dark:border-[#e5942d]/30 dark:bg-[#e5942d]/15 dark:text-[#f5b963]",
   HIGH_RISK:
-    "border-[#b45309]/30 bg-[#b45309]/10 text-[#b45309] dark:border-[#e5942d]/30 dark:bg-[#e5942d]/15 dark:text-[#f5b963]",
+    "border-[#d97706]/25 bg-[#fffbeb] text-[#b45309] dark:border-[#e5942d]/30 dark:bg-[#e5942d]/15 dark:text-[#f5b963]",
   MISSED:
-    "border-[#dc2626]/30 bg-[#dc2626]/10 text-[#dc2626] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/15 dark:text-[#ff8787]",
+    "border-[#dc2626]/25 bg-[#fef2f2] text-[#dc2626] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/15 dark:text-[#ff8787]",
 };
 
 export function RiskBadge({ status }: { status: RiskStatus }) {
   return (
     <span
       data-testid="risk-badge"
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[13px] font-medium leading-[18px] ${RISK_PILL[status]}`}
+      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[13px] font-semibold leading-[18px] ${RISK_PILL[status]}`}
     >
       <span className={`h-2 w-2 rounded-full ${RISK_DOT[status]}`} />
       <span>{RISK_LABEL[status]}</span>
@@ -51,7 +51,7 @@ export function FreshnessBadge({
   return (
     <span
       data-testid="freshness-badge"
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#111827]/[0.08] bg-[#eceff4] px-3 py-1 text-[12px] leading-[16px] text-[#4b5565] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28] dark:text-[#a3a9b8]"
+      className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f5f9] px-3 py-1 text-[12px] font-medium leading-[16px] text-[#334155] tabular-nums dark:border dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28] dark:text-[#a3a9b8]"
     >
       {ageText}
     </span>
@@ -63,11 +63,11 @@ export function ProvenanceBadge({ provenance }: { provenance: string }) {
   return (
     <span
       data-testid="provenance-badge"
-      className="inline-flex items-center gap-2 rounded-full border border-[#111827]/[0.08] bg-[#eceff4] px-3 py-1 text-[12px] leading-[16px] text-[#4b5565] dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28] dark:text-[#a3a9b8]"
+      className="inline-flex items-center gap-2 rounded-full bg-[#f1f5f9] px-3 py-1 text-[12px] font-medium leading-[16px] text-[#334155] dark:border dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28] dark:text-[#a3a9b8]"
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          isSimulated ? "bg-[#e5942d]" : "bg-[#30a46c]"
+          isSimulated ? "bg-[#d97706]" : "bg-[#16a34a]"
         }`}
       />
       <span>{isSimulated ? "Demo test · Simulated" : "Live train data"}</span>

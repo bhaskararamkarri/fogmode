@@ -51,11 +51,11 @@ function computeRefundClock(journey: JourneyRecord) {
   }
   const cancelCutoff = new Date(schedDep2.getTime() - 4 * 3600 * 1000);
   return {
-    title: "Separate tickets · 4-hour cancel cutoff",
-    deadlineLabel: "Cancel Train 2 before",
+    title: "Separate tickets · 4-hour cancel rule",
+    deadlineLabel: "Cancel before",
     deadlineIso: cancelCutoff.toISOString(),
     guidance:
-      "Because Train 2 is a separate ticket, cancel it at least 4 hours before it leaves so you don't lose your ticket money.",
+      "Cancel at least 4 hours before Train 2 departs to avoid losing 100% of your fare.",
   };
 }
 
@@ -139,7 +139,7 @@ export function JourneyDashboardClient() {
 
   if (loading) {
     return (
-      <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-8 text-center text-[14px] text-[#6b7487] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#7a8296]">
+      <div className="rounded-[20px] border border-[#111622]/[0.08] bg-white p-8 text-center text-[14px] text-[#64748b] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#7a8296]">
         Loading your trip...
       </div>
     );
@@ -147,7 +147,7 @@ export function JourneyDashboardClient() {
 
   if (!journey) {
     return (
-      <div className="rounded-[16px] border border-[#dc2626]/30 bg-[#dc2626]/10 p-6 text-[14px] text-[#dc2626] dark:border-[#e5484d]/30 dark:text-[#e5484d]">
+      <div className="rounded-[20px] border border-[#dc2626]/30 bg-[#fef2f2] p-6 text-[14px] text-[#dc2626] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10 dark:text-[#ff8787]">
         {error || "Trip not found."}
       </div>
     );
@@ -156,20 +156,59 @@ export function JourneyDashboardClient() {
   const { risk, telemetry, leg1, leg2, weather } = journey;
   const refundClock = computeRefundClock(journey);
 
-  const netFill =
-    risk.risk_status === "SAFE"
-      ? "#30a46c"
-      : risk.risk_status === "MISSED"
-      ? "#e5484d"
-      : "#e5942d";
+  const isSafe = risk.risk_status === "SAFE";
+  const isMissed = risk.risk_status === "MISSED";
+
+  const netFill = isSafe ? "#15803d" : isMissed ? "#dc2626" : "#b45309";
+  const highlightCardStyle = isSafe
+    ? "border-[#16a34a]/30 bg-[#f0fdf4] dark:border-[#30a46c]/30 dark:bg-[#30a46c]/10"
+    : isMissed
+    ? "border-[#dc2626]/30 bg-[#fef2f2] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10"
+    : "border-[#d97706]/35 bg-[#fffbeb] dark:border-[#e5942d]/30 dark:bg-[#e5942d]/10";
+
+  const highlightLabelColor = isSafe
+    ? "text-[#166534] dark:text-[#86efac]"
+    : isMissed
+    ? "text-[#991b1b] dark:text-[#fca5a5]"
+    : "text-[#92400e] dark:text-[#f5b963]";
+
+  const highlightValueColor = isSafe
+    ? "text-[#15803d] dark:text-[#5ad297]"
+    : isMissed
+    ? "text-[#dc2626] dark:text-[#ff8787]"
+    : "text-[#b45309] dark:text-[#f5b963]";
+
+  const neededTotal =
+    risk.effective_mtt_minutes + risk.freshness_penalty_minutes;
+  const maxGauge = Math.max(45, risk.raw_transfer_minutes, neededTotal, 1);
+  const gapPct = Math.max(
+    0,
+    Math.min(100, Math.round((risk.raw_transfer_minutes / maxGauge) * 100))
+  );
+  const walkPct = Math.min(
+    100,
+    Math.round((risk.effective_mtt_minutes / maxGauge) * 100)
+  );
+  const lagPct = Math.min(
+    100 - walkPct,
+    Math.round((risk.freshness_penalty_minutes / maxGauge) * 100)
+  );
 
   const chartData = [
-    { name: "Gap between trains", value: risk.raw_transfer_minutes, fill: "#525b70" },
-    { name: "Station walking", value: -risk.effective_mtt_minutes, fill: "#3a4152" },
     {
-      name: "Update safety buffer",
+      name: "Gap between trains",
+      value: risk.raw_transfer_minutes,
+      fill: "#334155",
+    },
+    {
+      name: "Station walking",
+      value: -risk.effective_mtt_minutes,
+      fill: "#d97706",
+    },
+    {
+      name: "Slow-update buffer",
       value: -risk.freshness_penalty_minutes,
-      fill: "#2c3240",
+      fill: "#f59e0b",
     },
     { name: "Extra time left", value: risk.net_buffer_minutes, fill: netFill },
   ];
@@ -177,75 +216,76 @@ export function JourneyDashboardClient() {
   const timeLeftLabel =
     risk.net_buffer_minutes >= 15
       ? `+${risk.net_buffer_minutes} mins`
-      : risk.net_buffer_minutes >= 0
-      ? `${risk.net_buffer_minutes} mins`
       : `${risk.net_buffer_minutes} mins`;
 
   return (
     <div className="animate-ops-enter space-y-6">
-      {/* Trip header */}
-      <div className="flex flex-wrap items-start justify-between gap-4 rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-        <div>
+      {/* Crisp Non-Wrapping Trip Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[#111622]/[0.08] bg-white p-6 shadow-[0_6px_22px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
-            <RouteMark className="h-3 w-7" />
-            <h1 className="text-[26px] font-medium leading-[1.15] tracking-[-0.02em] sm:text-[28px]">
+            <RouteMark className="h-3 w-7 shrink-0" />
+            <h1 className="text-[24px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[26px]">
               {leg1.from_station} → {journey.junction_code} → {leg2.to_station}
             </h1>
             <RiskBadge status={risk.risk_status} />
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-[#64748b] dark:text-[#8b93a7]">
+            <span>
+              Train {leg1.train_no} → Train {leg2.train_no}
+            </span>
+            <span>·</span>
+            <span>{journey.travel_date}</span>
+            <span>·</span>
             <ProvenanceBadge provenance={telemetry.provenance} />
             <FreshnessBadge
               tier={risk.freshness_tier}
               ageMinutes={telemetry.data_age_minutes}
             />
           </div>
-          <p className="mt-2 text-[13px] text-[#4b5565] dark:text-[#a3a9b8]">
-            Train {leg1.train_no} → Train {leg2.train_no} · {journey.travel_date}
-          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => handleRefresh()}
             disabled={refreshing}
-            className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#111827]/[0.10] bg-[#f5f7fa] px-3.5 text-[13px] font-medium transition-colors duration-150 ease-ops hover:bg-[#eceff4] disabled:opacity-60 dark:border-[#eef0f5]/[0.10] dark:bg-[#1a1e28] dark:hover:bg-[#232936]"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-[#111622]/[0.12] bg-white px-4 text-[13px] font-semibold transition-colors hover:bg-[#faf9f5] disabled:opacity-60 dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28] dark:hover:bg-[#232936]"
           >
             <RefreshCw
-              className={`h-4 w-4 text-[#6b7487] dark:text-[#7a8296] ${
-                refreshing ? "animate-spin" : ""
-              }`}
-              strokeWidth={1.6}
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              strokeWidth={1.8}
             />
             <span>Check now</span>
           </button>
 
           <Link
             href={`/journeys/${journey.journey_id}/alternatives`}
-            className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[#111827] px-4 text-[13px] font-medium text-[#ffffff] transition-colors duration-150 ease-ops hover:bg-[#1f2937] dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#b45309] px-5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#92400e]"
           >
             <span>See next trains</span>
-            <ArrowRight className="h-4 w-4" strokeWidth={1.7} />
+            <ArrowRight className="h-4 w-4" strokeWidth={2} />
           </Link>
         </div>
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-[8px] border border-[#dc2626]/30 bg-[#dc2626]/10 px-4 py-2 text-[13px] text-[#dc2626] dark:border-[#e5484d]/30 dark:text-[#e5484d]">
-          <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+        <div className="flex items-center gap-2 rounded-[12px] border border-[#dc2626]/30 bg-[#fef2f2] px-4 py-2 text-[13px] text-[#dc2626] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10 dark:text-[#ff8787]">
+          <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.8} />
           <span>{error}</span>
         </div>
       )}
 
-      {/* 4 plain stat cards */}
+      {/* 4 Key Number Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-[14px] border border-[#111827]/[0.08] bg-[#ffffff] p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[13px] text-[#6b7487] dark:text-[#8b93a7]">
+        <div className="rounded-[18px] border border-[#111622]/[0.08] bg-white p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+          <div className="text-[13px] font-medium text-[#64748b] dark:text-[#8b93a7]">
             Train 1 reaches {journey.junction_code}
           </div>
-          <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums">
+          <div className="mt-2 font-mono text-[28px] font-bold leading-none tabular-nums">
             {formatIstTime(risk.eta_1)}
           </div>
-          <div className="mt-2 text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+          <div className="mt-2 text-[12px] font-medium text-[#475569] tabular-nums dark:text-[#a3a9b8]">
             {telemetry.delay_1_minutes > 0
               ? `${telemetry.delay_1_minutes} mins late · `
               : "On schedule · "}
@@ -253,44 +293,43 @@ export function JourneyDashboardClient() {
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[#111827]/[0.08] bg-[#ffffff] p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[13px] text-[#6b7487] dark:text-[#8b93a7]">
+        <div className="rounded-[18px] border border-[#111622]/[0.08] bg-white p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+          <div className="text-[13px] font-medium text-[#64748b] dark:text-[#8b93a7]">
             Gap between trains
           </div>
-          <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums">
+          <div className="mt-2 font-mono text-[28px] font-bold leading-none tabular-nums">
             {risk.raw_transfer_minutes >= 0 ? "+" : ""}
             {risk.raw_transfer_minutes} mins
           </div>
-          <div className="mt-2 text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+          <div className="mt-2 text-[12px] text-[#475569] tabular-nums dark:text-[#a3a9b8]">
             Train 2 leaves at {formatIstTime(risk.effective_dep_2)}
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[#111827]/[0.08] bg-[#ffffff] p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[13px] text-[#6b7487] dark:text-[#8b93a7]">
+        <div className="rounded-[18px] border border-[#111622]/[0.08] bg-white p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+          <div className="text-[13px] font-medium text-[#64748b] dark:text-[#8b93a7]">
             Station walking time
           </div>
-          <div className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums">
+          <div className="mt-2 font-mono text-[28px] font-bold leading-none tabular-nums">
             {risk.effective_mtt_minutes} mins
           </div>
-          <div className="mt-2 text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+          <div className="mt-2 text-[12px] text-[#475569] tabular-nums dark:text-[#a3a9b8]">
             {risk.base_mtt_minutes}m station + {risk.platform_penalty_minutes}m
-            platforms + {risk.crowd_penalty_minutes}m crowd
+            walk + {risk.crowd_penalty_minutes}m crowd
           </div>
         </div>
 
-        <div className="rounded-[14px] border border-[#111827]/[0.08] bg-[#ffffff] p-5 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-          <div className="text-[13px] text-[#6b7487] dark:text-[#8b93a7]">
+        <div className={`rounded-[18px] border p-5 ${highlightCardStyle}`}>
+          <div className={`text-[13px] font-semibold ${highlightLabelColor}`}>
             Extra time left
           </div>
           <div
             data-testid="net-buffer-value"
-            className="mt-2 font-mono text-[28px] font-medium leading-none tabular-nums"
-            style={{ color: netFill }}
+            className={`mt-2 font-mono text-[28px] font-bold leading-none tabular-nums ${highlightValueColor}`}
           >
             {timeLeftLabel}
           </div>
-          <div className="mt-2 text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+          <div className={`mt-2 text-[12px] font-medium ${highlightLabelColor}`}>
             {risk.freshness_penalty_minutes > 0
               ? `Includes -${risk.freshness_penalty_minutes}m slow-update buffer`
               : "15+ mins extra means you're safe"}
@@ -298,52 +337,144 @@ export function JourneyDashboardClient() {
         </div>
       </div>
 
-      {/* Main 2/3 chart + timeline | 1/3 weather + refund clock */}
+      {/* Main 2/3 Comparison & Timeline | 1/3 Weather & Refund Clock */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[18px] font-medium">
-                How your time adds up (minutes)
-              </h2>
-              <span className="text-[12px] text-[#6b7487] tabular-nums dark:text-[#8b93a7]">
-                Safe target: +15 mins
-              </span>
+          {/* Visual Connection Gauge */}
+          <div className="rounded-[22px] border border-[#111622]/[0.08] bg-white p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+            <h2 className="text-[18px] font-bold">Do you have enough time?</h2>
+            <div className="mt-4 space-y-4">
+              <div>
+                <div className="flex justify-between text-[13px] font-semibold">
+                  <span>Time between Train 1 and Train 2</span>
+                  <span className="font-mono tabular-nums">
+                    {risk.raw_transfer_minutes} mins
+                  </span>
+                </div>
+                <div className="mt-2 h-3.5 w-full overflow-hidden rounded-full bg-[#f1f5f9] dark:bg-[#1a1e28]">
+                  <div
+                    className="h-full rounded-full bg-[#334155] dark:bg-[#64748b]"
+                    style={{ width: `${gapPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-[13px] font-semibold">
+                  <span>
+                    Time needed ({risk.effective_mtt_minutes}m walking
+                    {risk.freshness_penalty_minutes > 0
+                      ? ` + ${risk.freshness_penalty_minutes}m update buffer`
+                      : ""}
+                    )
+                  </span>
+                  <span className={`font-mono tabular-nums ${highlightValueColor}`}>
+                    {neededTotal} mins
+                  </span>
+                </div>
+                <div className="mt-2 flex h-3.5 w-full overflow-hidden rounded-full bg-[#f1f5f9] dark:bg-[#1a1e28]">
+                  <div
+                    className="h-full bg-[#d97706]"
+                    style={{ width: `${walkPct}%` }}
+                  />
+                  {lagPct > 0 && (
+                    <div
+                      className="h-full bg-[#f59e0b]"
+                      style={{ width: `${lagPct}%` }}
+                    />
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="mt-4 h-[260px] w-full">
+
+            <div className={`mt-5 rounded-[14px] border px-4 py-3 text-[13px] font-medium ${highlightCardStyle} ${highlightLabelColor}`}>
+              {isSafe
+                ? `You have +${risk.net_buffer_minutes} mins extra — plenty of time to change platforms safely.`
+                : isMissed
+                ? `You are ${Math.abs(risk.net_buffer_minutes)} mins short — check the next available trains or cancel Train 2 before the deadline.`
+                : `Connection is very tight (${risk.net_buffer_minutes} mins) — keep backup trains ready in case Train 1 slows down more.`}
+            </div>
+          </div>
+
+          {/* Step-by-step + Breakdown Chart */}
+          <div className="rounded-[22px] border border-[#111622]/[0.08] bg-white p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+            <h2 className="text-[18px] font-bold">Your trip step-by-step</h2>
+            <div className="mt-4 space-y-4 border-l-2 border-[#b45309]/35 pl-5">
+              <div>
+                <div className="text-[12px] font-semibold text-[#64748b] dark:text-[#8b93a7]">
+                  Train 1 · {leg1.train_no} {leg1.train_name}
+                </div>
+                <div className="mt-1 text-[15px] tabular-nums">
+                  Leaves {leg1.from_station} at{" "}
+                  <strong>{formatIstTime(leg1.sched_dep_ist)}</strong> → Reaches{" "}
+                  {journey.junction_code} at{" "}
+                  <strong>{formatIstTime(risk.eta_1)}</strong>{" "}
+                  <span className="text-[#64748b] dark:text-[#8b93a7]">
+                    (planned {formatIstTime(leg1.sched_arr_ist)})
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-[12px] border border-[#111622]/[0.08] bg-[#faf9f5] p-3.5 text-[13px] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
+                {risk.raw_transfer_minutes}m gap − {risk.effective_mtt_minutes}m
+                walking time
+                {risk.freshness_penalty_minutes > 0
+                  ? ` − ${risk.freshness_penalty_minutes}m slow update`
+                  : ""}{" "}
+                ={" "}
+                <strong className={highlightValueColor}>
+                  {risk.net_buffer_minutes >= 0 ? "+" : ""}
+                  {risk.net_buffer_minutes} mins extra
+                </strong>
+              </div>
+
+              <div>
+                <div className="text-[12px] font-semibold text-[#64748b] dark:text-[#8b93a7]">
+                  Train 2 · {leg2.train_no} {leg2.train_name}
+                </div>
+                <div className="mt-1 text-[15px] tabular-nums">
+                  Leaves {journey.junction_code} at{" "}
+                  <strong>{formatIstTime(leg2.sched_dep_ist)}</strong> → Reaches{" "}
+                  {leg2.to_station} at{" "}
+                  <strong>{formatIstTime(leg2.sched_arr_ist)}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 h-[220px] w-full border-t border-[#111622]/[0.08] pt-4 dark:border-[#eef0f5]/[0.08]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
                   <CartesianGrid
-                    stroke="rgba(122, 130, 150, 0.16)"
+                    stroke="rgba(100, 116, 139, 0.16)"
                     vertical={false}
                   />
                   <XAxis
                     dataKey="name"
-                    tick={{ fontSize: 12, fill: "#7a8296" }}
+                    tick={{ fontSize: 12, fill: "#64748b" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fontSize: 12, fill: "#7a8296" }}
+                    tick={{ fontSize: 12, fill: "#64748b" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: "rgba(122, 130, 150, 0.08)" }}
+                    cursor={{ fill: "rgba(100, 116, 139, 0.08)" }}
                     contentStyle={{
-                      backgroundColor: "#11141c",
+                      backgroundColor: "#111622",
                       borderColor: "rgba(238,240,245,0.12)",
-                      borderRadius: 8,
+                      borderRadius: 10,
                       color: "#eef0f5",
                       fontSize: 12,
                     }}
                   />
                   <ReferenceLine
                     y={0}
-                    stroke="#7a8296"
+                    stroke="#64748b"
                     strokeDasharray="3 3"
                   />
-                  <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
                     {chartData.map((entry) => (
                       <Cell key={entry.name} fill={entry.fill} />
                     ))}
@@ -352,110 +483,63 @@ export function JourneyDashboardClient() {
               </ResponsiveContainer>
             </div>
           </div>
-
-          <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-            <h2 className="text-[18px] font-medium">
-              Your trip step-by-step
-            </h2>
-            <div className="mt-4 space-y-4 border-l border-[#111827]/[0.12] pl-4 dark:border-[#eef0f5]/[0.12]">
-              <div>
-                <div className="text-[12px] text-[#6b7487] dark:text-[#8b93a7]">
-                  Train 1 · {leg1.train_no} {leg1.train_name}
-                </div>
-                <div className="mt-1 text-[14px] tabular-nums">
-                  Leaves {leg1.from_station} at{" "}
-                  <strong>{formatIstTime(leg1.sched_dep_ist)}</strong> →
-                  Reaches {journey.junction_code} at{" "}
-                  <strong>{formatIstTime(risk.eta_1)}</strong>{" "}
-                  <span className="text-[#6b7487] dark:text-[#8b93a7]">
-                    (planned {formatIstTime(leg1.sched_arr_ist)})
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-[10px] border border-[#111827]/[0.08] bg-[#f5f7fa] p-3.5 text-[13px] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
-                {risk.raw_transfer_minutes}m gap − {risk.effective_mtt_minutes}m
-                walking time
-                {risk.freshness_penalty_minutes > 0
-                  ? ` − ${risk.freshness_penalty_minutes}m slow update`
-                  : ""}{" "}
-                ={" "}
-                <strong>
-                  {risk.net_buffer_minutes >= 0 ? "+" : ""}
-                  {risk.net_buffer_minutes} mins extra
-                </strong>
-              </div>
-
-              <div>
-                <div className="text-[12px] text-[#6b7487] dark:text-[#8b93a7]">
-                  Train 2 · {leg2.train_no} {leg2.train_name}
-                </div>
-                <div className="mt-1 text-[14px] tabular-nums">
-                  Leaves {journey.junction_code} at{" "}
-                  <strong>{formatIstTime(leg2.sched_dep_ist)}</strong> →
-                  Reaches {leg2.to_station} at{" "}
-                  <strong>{formatIstTime(leg2.sched_arr_ist)}</strong>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
 
-        <div className="space-y-6 lg:col-span-4">
+        <div className="space-y-5 lg:col-span-4">
           <div
             data-testid="open-meteo-card"
-            className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]"
+            className="rounded-[22px] border border-[#111622]/[0.08] bg-white p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 whitespace-nowrap text-[18px] font-medium">
+              <h2 className="flex items-center gap-2 whitespace-nowrap text-[17px] font-bold">
                 <CloudFog
-                  className="h-4 w-4 shrink-0 text-[#6b7487] dark:text-[#7a8296]"
-                  strokeWidth={1.6}
+                  className="h-4 w-4 shrink-0 text-[#64748b]"
+                  strokeWidth={1.8}
                 />
                 <span>Weather at {journey.junction_code}</span>
               </h2>
-              <span className="shrink-0 text-[12px] text-[#6b7487] dark:text-[#8b93a7]">
+              <span className="shrink-0 rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-semibold text-[#475569] dark:bg-[#1a1e28] dark:text-[#a3a9b8]">
                 Open-Meteo
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-[13px] tabular-nums">
-              <div className="rounded-[10px] bg-[#f5f7fa] p-3 dark:bg-[#161a24]">
-                <div className="text-[12px] text-[#6b7487] dark:text-[#8b93a7]">
-                  How far you can see
+            <div className="mt-4 grid grid-cols-2 gap-3 tabular-nums">
+              <div className="rounded-[12px] bg-[#faf9f5] p-3.5 dark:bg-[#161a24]">
+                <div className="text-[12px] text-[#64748b] dark:text-[#8b93a7]">
+                  Visibility
                 </div>
-                <div className="mt-1 text-[16px] font-medium">
+                <div className="mt-1 font-mono text-[19px] font-bold">
                   {weather?.visibility_meters !== null &&
                   weather?.visibility_meters !== undefined
                     ? `${weather.visibility_meters} m`
-                    : "Not available"}
+                    : "N/A"}
                 </div>
               </div>
-              <div className="rounded-[10px] bg-[#f5f7fa] p-3 dark:bg-[#161a24]">
-                <div className="text-[12px] text-[#6b7487] dark:text-[#8b93a7]">
-                  Sky condition
+              <div className="rounded-[12px] bg-[#faf9f5] p-3.5 dark:bg-[#161a24]">
+                <div className="text-[12px] text-[#64748b] dark:text-[#8b93a7]">
+                  Sky
                 </div>
-                <div className="mt-1 text-[14px] font-medium">
+                <div className="mt-1 text-[14px] font-bold">
                   {weather?.weather_label || "Unavailable"}
                 </div>
               </div>
             </div>
 
-            <p className="mt-4 text-[12px] leading-[18px] text-[#6b7487] dark:text-[#8b93a7]">
-              Weather observation from Open-Meteo is shown separately and does not
-              claim weather caused a specific train delay.
+            <p className="mt-3.5 text-[12px] leading-[18px] text-[#64748b] dark:text-[#8b93a7]">
+              Weather observation is shown separately and does not claim fog
+              caused a specific train delay.
             </p>
           </div>
 
-          <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
-            <h2 className="text-[18px] font-medium">Ticket refund deadline</h2>
-            <div className="mt-2 text-[13px] font-medium text-[#b45309] dark:text-[#e5942d]">
+          <div className="rounded-[22px] border border-[#111622]/[0.08] bg-white p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+            <h2 className="text-[17px] font-bold">Ticket refund deadline</h2>
+            <div className="mt-1.5 text-[13px] font-semibold text-[#b45309] dark:text-[#f59e0b]">
               {refundClock.title}
             </div>
-            <div className="mt-3 flex items-center gap-2 rounded-[10px] border border-[#111827]/[0.08] bg-[#f5f7fa] px-3 py-2 text-[13px] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
+            <div className="mt-3 flex items-center gap-2 rounded-[12px] border border-[#111622]/[0.08] bg-[#faf9f5] px-3.5 py-3 text-[13px] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
               <Clock
-                className="h-4 w-4 text-[#6b7487] dark:text-[#7a8296]"
-                strokeWidth={1.6}
+                className="h-4 w-4 shrink-0 text-[#64748b]"
+                strokeWidth={1.8}
               />
               <span>
                 {refundClock.deadlineLabel}:{" "}
@@ -464,7 +548,7 @@ export function JourneyDashboardClient() {
                 </strong>
               </span>
             </div>
-            <p className="mt-3 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
+            <p className="mt-3 text-[12px] leading-[18px] text-[#475569] dark:text-[#a3a9b8]">
               {refundClock.guidance}
             </p>
           </div>
@@ -475,16 +559,16 @@ export function JourneyDashboardClient() {
       {journey.mode === "DEMO" && (
         <section
           data-testid="demo-simulator-drawer"
-          className="rounded-[16px] border border-[#111827]/[0.08] bg-[#eceff4] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]"
+          className="rounded-[22px] border border-[#111622]/[0.08] bg-[#faf9f5] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="text-[18px] font-medium">
+              <h2 className="text-[17px] font-bold">
                 Try fog delays (Demo test)
               </h2>
-              <p className="mt-1 text-[13px] text-[#4b5565] dark:text-[#a3a9b8]">
-                Click a button below to pretend Train 1 is delayed by fog and
-                watch your status change live.
+              <p className="mt-1 text-[13px] text-[#475569] dark:text-[#a3a9b8]">
+                Tap a button to pretend Train 1 gets delayed by winter fog and
+                see how Fog Mode reacts.
               </p>
             </div>
 
@@ -500,9 +584,9 @@ export function JourneyDashboardClient() {
                     visibility_meters: 1200,
                   })
                 }
-                className="h-9 rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] px-3 text-[12px] font-medium text-[#15803d] transition-colors duration-150 ease-ops hover:bg-[#f5f7fa] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:text-[#5ad297]"
+                className="h-9 rounded-full border border-[#16a34a]/30 bg-white px-4 text-[12px] font-semibold text-[#15803d] transition-colors hover:bg-[#f0fdf4] dark:border-[#30a46c]/30 dark:bg-[#11141c] dark:text-[#5ad297]"
               >
-                On time (0m delay)
+                On time (0m)
               </button>
               <button
                 type="button"
@@ -515,9 +599,9 @@ export function JourneyDashboardClient() {
                     visibility_meters: 350,
                   })
                 }
-                className="h-9 rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] px-3 text-[12px] font-medium text-[#b45309] transition-colors duration-150 ease-ops hover:bg-[#f5f7fa] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:text-[#f5b963]"
+                className="h-9 rounded-full border border-[#d97706] bg-[#fffbeb] px-4 text-[12px] font-semibold text-[#b45309] transition-colors hover:bg-[#fef3c7] dark:border-[#e5942d]/40 dark:bg-[#11141c] dark:text-[#f5b963]"
               >
-                +25m delay &amp; slow update (Tight)
+                +25m delay (Tight)
               </button>
               <button
                 type="button"
@@ -530,7 +614,7 @@ export function JourneyDashboardClient() {
                     visibility_meters: 120,
                   })
                 }
-                className="h-9 rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] px-3 text-[12px] font-medium text-[#dc2626] transition-colors duration-150 ease-ops hover:bg-[#f5f7fa] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:text-[#ff8787]"
+                className="h-9 rounded-full border border-[#dc2626]/30 bg-white px-4 text-[12px] font-semibold text-[#dc2626] transition-colors hover:bg-[#fef2f2] dark:border-[#e5484d]/30 dark:bg-[#11141c] dark:text-[#ff8787]"
               >
                 +35m fog delay (Missed)
               </button>
@@ -539,7 +623,7 @@ export function JourneyDashboardClient() {
 
           <div className="mt-6 grid gap-4 sm:grid-cols-4">
             <div>
-              <label className="block text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+              <label className="block text-[12px] font-medium text-[#475569] tabular-nums dark:text-[#a3a9b8]">
                 Train 1 delay: +{simDelay} mins
               </label>
               <input
@@ -548,12 +632,12 @@ export function JourneyDashboardClient() {
                 max={180}
                 value={simDelay}
                 onChange={(e) => setSimDelay(Number(e.target.value))}
-                className="mt-2 w-full accent-[#e5942d]"
+                className="mt-2 w-full accent-[#b45309]"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+              <label className="block text-[12px] font-medium text-[#475569] tabular-nums dark:text-[#a3a9b8]">
                 Last update age: {simAge} mins ago
               </label>
               <input
@@ -562,12 +646,12 @@ export function JourneyDashboardClient() {
                 max={60}
                 value={simAge}
                 onChange={(e) => setSimAge(Number(e.target.value))}
-                className="mt-2 w-full accent-[#e5942d]"
+                className="mt-2 w-full accent-[#b45309]"
               />
             </div>
 
             <div>
-              <label className="block text-[12px] text-[#4b5565] tabular-nums dark:text-[#a3a9b8]">
+              <label className="block text-[12px] font-medium text-[#475569] tabular-nums dark:text-[#a3a9b8]">
                 Fog visibility: {simVis} m
               </label>
               <input
@@ -577,7 +661,7 @@ export function JourneyDashboardClient() {
                 step={50}
                 value={simVis}
                 onChange={(e) => setSimVis(Number(e.target.value))}
-                className="mt-2 w-full accent-[#e5942d]"
+                className="mt-2 w-full accent-[#b45309]"
               />
             </div>
 
@@ -585,7 +669,7 @@ export function JourneyDashboardClient() {
               <select
                 value={simStatus}
                 onChange={(e) => setSimStatus(e.target.value)}
-                className="h-9 w-full rounded-[8px] border border-[#111827]/[0.10] bg-[#ffffff] px-2.5 text-[12px] dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c]"
+                className="h-9 w-full rounded-full border border-[#111622]/[0.12] bg-white px-3 text-[12px] font-medium dark:border-[#eef0f5]/[0.12] dark:bg-[#11141c]"
               >
                 <option value="ON_TIME">On time</option>
                 <option value="DELAYED">Running late</option>
@@ -603,7 +687,7 @@ export function JourneyDashboardClient() {
                   })
                 }
                 disabled={refreshing}
-                className="h-9 shrink-0 rounded-[8px] bg-[#111827] px-4 text-[13px] font-medium text-[#ffffff] transition-colors duration-150 ease-ops hover:bg-[#1f2937] dark:bg-[#eef0f5] dark:text-[#0b0d14] dark:hover:bg-white"
+                className="h-9 shrink-0 rounded-full bg-[#111622] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#1e293b] dark:bg-[#eef0f5] dark:text-[#0b0d14]"
               >
                 Apply
               </button>
