@@ -60,6 +60,7 @@ class StationInfo(BaseModel):
     nsg1: bool = False
     crowd_penalty: int = 0
     redevelopment: bool = False
+    direct_trains: int | None = None
 
 
 class TrainSummary(BaseModel):

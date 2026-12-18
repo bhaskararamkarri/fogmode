@@ -158,12 +158,36 @@ def create_app_handler(
     def stations_search() -> dict[str, Any]:
         q = app.current_event.get_query_string_value("q", default_value="") or ""
         limit_raw = app.current_event.get_query_string_value("limit", default_value="10") or "10"
+        connected_from = (
+            app.current_event.get_query_string_value("from", default_value=None) or None
+        )
+        connected_to = (
+            app.current_event.get_query_string_value("to", default_value=None) or None
+        )
+        date_str = app.current_event.get_query_string_value("date", default_value=None)
         try:
             limit = max(1, min(int(limit_raw), 50))
         except ValueError as exc:
             raise BadRequestError("limit must be an integer") from exc
-        hits = search_stations(q, limit=limit)
-        return {"query": q, "stations": [s.model_dump(mode="json") for s in hits]}
+        parsed_date: date | None = None
+        if date_str:
+            try:
+                parsed_date = date.fromisoformat(date_str)
+            except ValueError as exc:
+                raise BadRequestError("Query parameter 'date' must be YYYY-MM-DD.") from exc
+        hits = search_stations(
+            q,
+            limit=limit,
+            connected_from=connected_from,
+            connected_to=connected_to,
+            travel_date=parsed_date,
+        )
+        return {
+            "query": q,
+            "connected_from": connected_from,
+            "connected_to": connected_to,
+            "stations": [s.model_dump(mode="json") for s in hits],
+        }
 
     @app.get("/v1/trains/between")
     def trains_between() -> dict[str, Any]:

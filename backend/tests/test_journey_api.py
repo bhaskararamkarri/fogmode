@@ -66,6 +66,36 @@ class TestJourneyApiEndpoints:
         assert st["stations"][0]["code"] == "BZA"
         assert st["stations"][0]["platforms"] == 10
 
+        # Empty query with connected origin surfaces reachable junctions ranked by direct trains
+        code, conn = _parse_resp(
+            handler(
+                _http_event(
+                    "GET",
+                    "/v1/stations/search",
+                    {"q": "", "from": "GNT", "date": "2026-12-17", "limit": "8"},
+                ),
+                {},
+            )
+        )
+        assert code == 200
+        assert len(conn["stations"]) >= 1
+        assert any(s["code"] == "BZA" and (s["direct_trains"] or 0) > 0 for s in conn["stations"])
+
+        # City alias query ("Hydera") prioritizes Secunderabad (SC) & Hyderabad (HYB) with direct trains from BZA
+        code, hyb = _parse_resp(
+            handler(
+                _http_event(
+                    "GET",
+                    "/v1/stations/search",
+                    {"q": "Hydera", "from": "BZA", "limit": "8"},
+                ),
+                {},
+            )
+        )
+        assert code == 200
+        codes = [s["code"] for s in hyb["stations"]]
+        assert "SC" in codes and "HYB" in codes
+
         code, tr = _parse_resp(
             handler(
                 _http_event(

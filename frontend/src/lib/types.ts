@@ -13,6 +13,7 @@ export interface StationInfo {
   nsg1: boolean;
   crowd_penalty: number;
   redevelopment: boolean;
+  direct_trains?: number | null;
 }
 
 export interface TrainSummary {

@@ -6,17 +6,15 @@ import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Mail,
-  MapPin,
-  Search,
   ShieldCheck,
   Sparkles,
   Ticket,
 } from "lucide-react";
+import { formatStationValue, StationPicker } from "@/components/StationPicker";
 import {
   createJourney,
   getTodayIstDate,
   getTrainsBetween,
-  searchStations,
 } from "@/lib/api";
 import type { JourneyMode, StationInfo, TrainSummary } from "@/lib/types";
 
@@ -112,102 +110,6 @@ const POPULAR_ROUTES: Array<{
   },
 ];
 
-function StationPicker({
-  label,
-  value,
-  onSelect,
-  highlight = false,
-}: {
-  label: string;
-  value: StationInfo | null;
-  onSelect: (s: StationInfo) => void;
-  highlight?: boolean;
-}) {
-  const [query, setQuery] = useState(
-    value ? `${value.name} (${value.code})` : ""
-  );
-  const [results, setResults] = useState<StationInfo[]>([]);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (value) {
-      setQuery(`${value.name} (${value.code})`);
-    }
-  }, [value]);
-
-  async function handleChange(val: string) {
-    setQuery(val);
-    if (val.trim().length < 2) {
-      setResults([]);
-      return;
-    }
-    try {
-      const resp = await searchStations(val.trim(), 6);
-      setResults(resp.stations);
-      setOpen(true);
-    } catch {
-      setResults([]);
-    }
-  }
-
-  return (
-    <div className="relative">
-      <label className="block text-[13px] font-semibold text-[#334155] dark:text-[#a3a9b8]">
-        {label}
-      </label>
-      <div className="relative mt-2">
-        {highlight ? (
-          <MapPin
-            className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b45309] dark:text-[#f59e0b]"
-            strokeWidth={1.85}
-          />
-        ) : (
-          <Search
-            className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#64748b] dark:text-[#7a8296]"
-            strokeWidth={1.85}
-          />
-        )}
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => handleChange(e.target.value)}
-          onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder="Search station name or code"
-          className={`h-11 w-full rounded-[12px] border pl-10 pr-3 text-[14px] font-medium outline-none transition-colors duration-150 ease-ops ${
-            highlight
-              ? "border-[#b45309]/40 bg-[#fffbeb] text-[#92400e] focus:border-[#b45309] dark:border-[#f59e0b]/40 dark:bg-[#e5942d]/10 dark:text-[#eef0f5]"
-              : "border-[#111622]/[0.12] bg-[#faf9f5] text-[#111622] focus:border-[#b45309] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28] dark:text-[#eef0f5]"
-          }`}
-        />
-      </div>
-      {open && results.length > 0 && (
-        <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-[12px] border border-[#111622]/[0.12] bg-white py-1 shadow-[0_10px_28px_rgba(17,22,34,0.10)] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28]">
-          {results.map((st) => (
-            <li key={st.code}>
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(st);
-                  setQuery(`${st.name} (${st.code})`);
-                  setOpen(false);
-                }}
-                className="flex h-9 w-full items-center justify-between px-3 text-left text-[13px] hover:bg-[#f5f3ee] dark:hover:bg-[#232936]"
-              >
-                <span className="truncate">
-                  {st.name} <span className="font-mono">({st.code})</span>
-                </span>
-                <span className="ml-2 shrink-0 text-[12px] text-[#64748b] tabular-nums dark:text-[#8b93a7]">
-                  {st.platforms} platforms
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export default function PlanJourneyPage() {
   const router = useRouter();
   const [fromStation, setFromStation] = useState<StationInfo | null>(
@@ -223,6 +125,8 @@ export default function PlanJourneyPage() {
   const [travelDate, setTravelDate] = useState(() => getTodayIstDate());
   const [leg1Trains, setLeg1Trains] = useState<TrainSummary[]>([]);
   const [leg2Trains, setLeg2Trains] = useState<TrainSummary[]>([]);
+  const [leg1Loaded, setLeg1Loaded] = useState(false);
+  const [leg2Loaded, setLeg2Loaded] = useState(false);
   const [leg1TrainNo, setLeg1TrainNo] = useState("17256");
   const [leg2TrainNo, setLeg2TrainNo] = useState("11020");
   const [samePlatform, setSamePlatform] = useState(false);
@@ -234,6 +138,7 @@ export default function PlanJourneyPage() {
 
   useEffect(() => {
     if (!fromStation || !junctionStation) return;
+    setLeg1Loaded(false);
     getTrainsBetween(fromStation.code, junctionStation.code, travelDate)
       .then((res) => {
         setLeg1Trains(res.trains);
@@ -244,11 +149,13 @@ export default function PlanJourneyPage() {
           setLeg1TrainNo(res.trains[0].train_no);
         }
       })
-      .catch(() => setLeg1Trains([]));
+      .catch(() => setLeg1Trains([]))
+      .finally(() => setLeg1Loaded(true));
   }, [fromStation, junctionStation, travelDate, leg1TrainNo]);
 
   useEffect(() => {
     if (!junctionStation || !toStation) return;
+    setLeg2Loaded(false);
     getTrainsBetween(junctionStation.code, toStation.code, travelDate)
       .then((res) => {
         setLeg2Trains(res.trains);
@@ -259,7 +166,8 @@ export default function PlanJourneyPage() {
           setLeg2TrainNo(res.trains[0].train_no);
         }
       })
-      .catch(() => setLeg2Trains([]));
+      .catch(() => setLeg2Trains([]))
+      .finally(() => setLeg2Loaded(true));
   }, [junctionStation, toStation, travelDate, leg2TrainNo]);
 
   const platforms = junctionStation?.platforms ?? 3;
@@ -365,22 +273,23 @@ export default function PlanJourneyPage() {
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[#111622] dark:bg-[#eef0f5]" />
               <span>
-                {fromStation?.name} ({fromStation?.code})
+                {fromStation ? formatStationValue(fromStation) : "Pick start"}
               </span>
             </div>
             <span className="text-[#94a3b8]">── Train 1 ──▶</span>
             <div className="flex items-center gap-2 text-[#b45309] dark:text-[#f59e0b]">
               <span className="h-2.5 w-2.5 rounded-full bg-[#b45309] dark:bg-[#f59e0b]" />
               <span>
-                {junctionStation?.name} ({junctionStation?.code}) · Walk{" "}
-                {totalWalkingMins}m
+                {junctionStation
+                  ? `${formatStationValue(junctionStation)} · Walk ${totalWalkingMins}m`
+                  : "Pick middle"}
               </span>
             </div>
             <span className="text-[#94a3b8]">── Train 2 ──▶</span>
             <div className="flex items-center gap-2 text-[#15803d] dark:text-[#5ad297]">
               <span className="h-2.5 w-2.5 rounded-full bg-[#15803d] dark:bg-[#5ad297]" />
               <span>
-                {toStation?.name} ({toStation?.code})
+                {toStation ? formatStationValue(toStation) : "Pick end"}
               </span>
             </div>
           </div>
@@ -390,17 +299,23 @@ export default function PlanJourneyPage() {
               label="Start station"
               value={fromStation}
               onSelect={setFromStation}
+              connectedTo={junctionStation?.code}
+              travelDate={travelDate}
             />
             <StationPicker
               label="Middle station"
               value={junctionStation}
               onSelect={setJunctionStation}
+              connectedFrom={fromStation?.code}
+              travelDate={travelDate}
               highlight
             />
             <StationPicker
               label="End station"
               value={toStation}
               onSelect={setToStation}
+              connectedFrom={junctionStation?.code}
+              travelDate={travelDate}
             />
           </div>
 
@@ -424,15 +339,25 @@ export default function PlanJourneyPage() {
               <select
                 value={leg1TrainNo}
                 onChange={(e) => setLeg1TrainNo(e.target.value)}
-                className="mt-2 h-11 w-full rounded-[12px] border border-[#111622]/[0.12] bg-[#faf9f5] px-3.5 text-[14px] font-medium outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28]"
+                disabled={leg1Loaded && leg1Trains.length === 0}
+                className="mt-2 h-11 w-full rounded-[12px] border border-[#111622]/[0.12] bg-[#faf9f5] px-3.5 text-[14px] font-medium outline-none focus:border-[#b45309] disabled:opacity-60 dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28]"
               >
-                {leg1Trains.map((t) => (
-                  <option key={t.train_no} value={t.train_no}>
-                    {t.train_no} · {t.train_name} ({t.departure_time} →{" "}
-                    {t.arrival_time})
-                  </option>
-                ))}
+                {leg1Loaded && leg1Trains.length === 0 ? (
+                  <option value="">No direct trains on this date</option>
+                ) : (
+                  leg1Trains.map((t) => (
+                    <option key={t.train_no} value={t.train_no}>
+                      {t.train_no} · {t.train_name} ({t.departure_time} →{" "}
+                      {t.arrival_time})
+                    </option>
+                  ))
+                )}
               </select>
+              {leg1Loaded && leg1Trains.length === 0 && (
+                <p className="mt-1.5 text-[11px] text-[#b45309] dark:text-[#f59e0b]">
+                  No direct train found — click Middle station to pick a connected stop.
+                </p>
+              )}
             </div>
 
             <div>
@@ -442,15 +367,25 @@ export default function PlanJourneyPage() {
               <select
                 value={leg2TrainNo}
                 onChange={(e) => setLeg2TrainNo(e.target.value)}
-                className="mt-2 h-11 w-full rounded-[12px] border border-[#111622]/[0.12] bg-[#faf9f5] px-3.5 text-[14px] font-medium outline-none focus:border-[#b45309] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28]"
+                disabled={leg2Loaded && leg2Trains.length === 0}
+                className="mt-2 h-11 w-full rounded-[12px] border border-[#111622]/[0.12] bg-[#faf9f5] px-3.5 text-[14px] font-medium outline-none focus:border-[#b45309] disabled:opacity-60 dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28]"
               >
-                {leg2Trains.map((t) => (
-                  <option key={t.train_no} value={t.train_no}>
-                    {t.train_no} · {t.train_name} ({t.departure_time} →{" "}
-                    {t.arrival_time})
-                  </option>
-                ))}
+                {leg2Loaded && leg2Trains.length === 0 ? (
+                  <option value="">No direct trains on this date</option>
+                ) : (
+                  leg2Trains.map((t) => (
+                    <option key={t.train_no} value={t.train_no}>
+                      {t.train_no} · {t.train_name} ({t.departure_time} →{" "}
+                      {t.arrival_time})
+                    </option>
+                  ))
+                )}
               </select>
+              {leg2Loaded && leg2Trains.length === 0 && (
+                <p className="mt-1.5 text-[11px] text-[#b45309] dark:text-[#f59e0b]">
+                  No direct train found — click End station to pick a connected stop.
+                </p>
+              )}
             </div>
           </div>
 

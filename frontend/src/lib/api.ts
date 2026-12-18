@@ -30,10 +30,105 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
-export function searchStations(q: string, limit = 8) {
-  return requestJson<{ query: string; stations: StationInfo[] }>(
-    `/v1/stations/search?q=${encodeURIComponent(q)}&limit=${limit}`
+const CLIENT_CITY_FALLBACK: Array<{ keywords: string[]; codes: string[] }> = [
+  { keywords: ["hyderabad", "secunderabad"], codes: ["SC", "HYB", "KCG"] },
+  { keywords: ["mumbai", "bombay"], codes: ["CSMT", "LTT", "BDTS", "MMCT"] },
+  { keywords: ["delhi", "new delhi"], codes: ["NDLS", "NZM", "ANVT", "DLI"] },
+  { keywords: ["bengaluru", "bangalore"], codes: ["SBC", "YPR", "SMVB"] },
+  { keywords: ["chennai", "madras"], codes: ["MAS", "MS", "TBM"] },
+  { keywords: ["kolkata", "calcutta"], codes: ["HWH", "SDAH", "KOAA"] },
+  { keywords: ["prayagraj", "allahabad"], codes: ["PRYJ", "ALD"] },
+  { keywords: ["vijayawada"], codes: ["BZA"] },
+  { keywords: ["guntur"], codes: ["GNT"] },
+  { keywords: ["kanpur"], codes: ["CNB"] },
+  { keywords: ["amritsar"], codes: ["ASR"] },
+  { keywords: ["patna"], codes: ["PNBE"] },
+];
+
+const DEFAULT_FALLBACK_CODES = ["GNT", "BZA", "SC", "NDLS", "CSMT", "HWH", "MAS", "SBC"];
+
+export interface SearchStationsOptions {
+  limit?: number;
+  from?: string;
+  to?: string;
+  date?: string;
+  signal?: AbortSignal;
+}
+
+export async function searchStations(
+  q: string,
+  limitOrOptions: number | SearchStationsOptions = 10
+): Promise<{
+  query: string;
+  connected_from?: string | null;
+  connected_to?: string | null;
+  stations: StationInfo[];
+}> {
+  const opts: SearchStationsOptions =
+    typeof limitOrOptions === "number"
+      ? { limit: limitOrOptions }
+      : limitOrOptions;
+  const limit = opts.limit ?? 10;
+  const qs = new URLSearchParams({ q, limit: String(limit) });
+  if (opts.from) qs.set("from", opts.from);
+  if (opts.to) qs.set("to", opts.to);
+  if (opts.date) qs.set("date", opts.date);
+
+  const primary = await requestJson<{
+    query: string;
+    connected_from?: string | null;
+    connected_to?: string | null;
+    stations: StationInfo[];
+  }>(`/v1/stations/search?${qs.toString()}`, { signal: opts.signal });
+
+  if (primary.stations.length > 0) {
+    return primary;
+  }
+
+  // Graceful client-side fallback when calling a pre-upgrade backend with empty query or city keyword
+  const trimmed = q.trim().toLowerCase();
+  let fallbackCodes: string[] = [];
+  if (!trimmed) {
+    fallbackCodes = DEFAULT_FALLBACK_CODES.filter(
+      (c) => c !== opts.from && c !== opts.to
+    );
+  } else {
+    const matched = CLIENT_CITY_FALLBACK.find((entry) =>
+      entry.keywords.some((k) => k.startsWith(trimmed) || trimmed.includes(k))
+    );
+    if (matched) {
+      fallbackCodes = matched.codes;
+    }
+  }
+
+  if (fallbackCodes.length === 0) {
+    return primary;
+  }
+
+  const hits = await Promise.all(
+    fallbackCodes.slice(0, Math.min(limit, 6)).map((code) =>
+      requestJson<{ stations: StationInfo[] }>(
+        `/v1/stations/search?q=${encodeURIComponent(code)}&limit=1`,
+        { signal: opts.signal }
+      )
+        .then((r) => r.stations[0] ?? null)
+        .catch(() => null)
+    )
   );
+  const seen = new Set<string>();
+  const deduped: StationInfo[] = [];
+  for (const st of hits) {
+    if (st && !seen.has(st.code)) {
+      seen.add(st.code);
+      deduped.push(st);
+    }
+  }
+  return {
+    query: q,
+    connected_from: opts.from ?? null,
+    connected_to: opts.to ?? null,
+    stations: deduped,
+  };
 }
 
 export function getTrainsBetween(from: string, to: string, date?: string) {

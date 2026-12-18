@@ -21,6 +21,107 @@ _CODE_EQUIVALENTS: dict[str, str] = {
     "ALD": "ALD",
 }
 
+# Popular city / metro search aliases -> station codes
+_CITY_ALIASES: dict[str, tuple[str, ...]] = {
+    "HYDERABAD": ("SC", "HYB", "KCG", "CHZ", "LPI"),
+    "SECUNDERABAD": ("SC", "HYB", "KCG"),
+    "MUMBAI": ("CSMT", "CSTM", "LTT", "MMCT", "BCT", "BDTS", "DR", "KYN", "TNA"),
+    "BOMBAY": ("CSMT", "CSTM", "LTT", "MMCT", "BCT", "BDTS", "DR"),
+    "DELHI": ("NDLS", "NZM", "ANVT", "DLI", "DEE"),
+    "NEW DELHI": ("NDLS", "NZM", "ANVT"),
+    "BENGALURU": ("SBC", "YPR", "SMVB", "KJM", "BNC"),
+    "BANGALORE": ("SBC", "YPR", "SMVB", "KJM", "BNC"),
+    "CHENNAI": ("MAS", "MS", "TBM"),
+    "MADRAS": ("MAS", "MS", "TBM"),
+    "KOLKATA": ("HWH", "SDAH", "KOAA", "SHM", "SRC"),
+    "CALCUTTA": ("HWH", "SDAH", "KOAA", "SHM"),
+    "VIJAYAWADA": ("BZA", "GNT"),
+    "GUNTUR": ("GNT", "BZA"),
+    "PRAYAGRAJ": ("PRYJ", "ALD"),
+    "ALLAHABAD": ("PRYJ", "ALD"),
+    "PUNE": ("PUNE",),
+    "AHMEDABAD": ("ADI",),
+    "PATNA": ("PNBE", "DNR", "PPTA"),
+    "KANPUR": ("CNB",),
+    "AMRITSAR": ("ASR",),
+}
+
+_DEFAULT_POPULAR_CODES: tuple[str, ...] = (
+    "GNT",
+    "BZA",
+    "SC",
+    "NDLS",
+    "CSMT",
+    "HWH",
+    "MAS",
+    "SBC",
+    "CNB",
+    "PNBE",
+    "PRYJ",
+    "ADI",
+)
+
+
+@lru_cache(maxsize=1)
+def _code_to_city_aliases() -> dict[str, tuple[str, ...]]:
+    """Reverse index from station code to matching city alias keywords."""
+    mapping: dict[str, list[str]] = {}
+    for city, codes in _CITY_ALIASES.items():
+        for code in codes:
+            mapping.setdefault(code, []).append(city)
+    return {code: tuple(words) for code, words in mapping.items()}
+
+
+@lru_cache(maxsize=64)
+def _connected_route_counts(
+    from_route: str,
+    to_route: str,
+    date_iso: str,
+) -> dict[str, int]:
+    """Count direct trains reaching stops after from_route (or before to_route)."""
+    data = load_backbone()
+    travel_date = date.fromisoformat(date_iso) if date_iso else None
+    counts: dict[str, int] = {}
+
+    for train in data["trains"].values():
+        stops = train["stops"]
+        if from_route:
+            anchor_idx: int | None = None
+            for idx, stop in enumerate(stops):
+                if stop[0] == from_route:
+                    anchor_idx = idx
+                    break
+            if anchor_idx is None:
+                continue
+            if travel_date is not None and not runs_on_board_date(
+                train["days"], travel_date, int(stops[anchor_idx][3])
+            ):
+                continue
+            seen_after: set[str] = set()
+            for stop in stops[anchor_idx + 1 :]:
+                st_code = stop[0]
+                if st_code != from_route and st_code not in seen_after:
+                    seen_after.add(st_code)
+                    counts[st_code] = counts.get(st_code, 0) + 1
+        elif to_route:
+            target_idx: int | None = None
+            for idx, stop in enumerate(stops):
+                if stop[0] == to_route:
+                    target_idx = idx
+                    break
+            if target_idx is None or target_idx == 0:
+                continue
+            seen_before: set[str] = set()
+            for stop in stops[:target_idx]:
+                st_code = stop[0]
+                if st_code != to_route and st_code not in seen_before:
+                    seen_before.add(st_code)
+                    if travel_date is None or runs_on_board_date(
+                        train["days"], travel_date, int(stop[3])
+                    ):
+                        counts[st_code] = counts.get(st_code, 0) + 1
+    return counts
+
 
 @lru_cache(maxsize=1)
 def load_backbone() -> dict[str, Any]:
@@ -59,47 +160,109 @@ def get_station(code: str) -> StationInfo | None:
     )
 
 
-def search_stations(query: str, limit: int = 10) -> list[StationInfo]:
-    """Search stations by code or name, prioritizing exact code and prefix matches."""
+def _station_from_raw(raw: dict[str, Any], direct_trains: int | None = None) -> StationInfo:
+    return StationInfo(
+        code=raw["code"],
+        name=raw["name"],
+        state=raw.get("state", ""),
+        zone=raw.get("zone", ""),
+        lat=raw.get("lat"),
+        lon=raw.get("lon"),
+        platforms=int(raw.get("platforms", 3)),
+        nsg1=bool(raw.get("nsg1", False)),
+        crowd_penalty=int(raw.get("crowd_penalty", 0)),
+        redevelopment=bool(raw.get("redevelopment", False)),
+        direct_trains=direct_trains,
+    )
+
+
+def search_stations(
+    query: str = "",
+    limit: int = 10,
+    connected_from: str | None = None,
+    connected_to: str | None = None,
+    travel_date: date | None = None,
+) -> list[StationInfo]:
+    """Search stations by code, name, or city alias, prioritizing connected stations."""
     q = query.strip().upper()
-    if not q:
-        return []
+    from_route = resolve_route_code(connected_from) if connected_from else ""
+    to_route = resolve_route_code(connected_to) if connected_to else ""
+    date_iso = travel_date.isoformat() if travel_date else ""
+
     data = load_backbone()
     stations = data["stations"]
+    max_items = max(1, min(limit, 50))
 
-    scored: list[tuple[int, str, dict[str, Any]]] = []
+    counts: dict[str, int] = {}
+    has_connection_context = bool(from_route or to_route)
+    if has_connection_context:
+        counts = _connected_route_counts(from_route, to_route, date_iso)
+
+    def _direct_count(code: str) -> int | None:
+        if not has_connection_context:
+            return None
+        return counts.get(resolve_route_code(code), 0)
+
+    # Empty query -> instant contextual defaults (connected stations or major hubs)
+    if not q:
+        if has_connection_context:
+            ranked_connected: list[tuple[int, int, str, dict[str, Any]]] = []
+            for code, raw in stations.items():
+                dt = counts.get(resolve_route_code(code), 0)
+                if dt > 0:
+                    ranked_connected.append((-dt, -int(raw.get("nsg1", False)), code, raw))
+            ranked_connected.sort(key=lambda item: (item[0], item[1], item[2]))
+            return [
+                _station_from_raw(raw, direct_trains=counts.get(resolve_route_code(raw["code"]), 0))
+                for _, _, _, raw in ranked_connected[:max_items]
+            ]
+
+        defaults: list[StationInfo] = []
+        for code in _DEFAULT_POPULAR_CODES:
+            raw = stations.get(code)
+            if raw:
+                defaults.append(_station_from_raw(raw, direct_trains=None))
+            if len(defaults) >= max_items:
+                break
+        return defaults
+
+    alias_index = _code_to_city_aliases()
+    scored: list[tuple[int, int, int, int, str, dict[str, Any], int | None]] = []
+
     for code, raw in stations.items():
         name_upper = raw["name"].upper()
+        words = name_upper.split()
+        aliases = alias_index.get(code, ())
+
         if code == q:
             rank = 0
         elif code.startswith(q):
             rank = 1
-        elif name_upper.startswith(q):
+        elif name_upper.startswith(q) or any(w.startswith(q) for w in words):
             rank = 2
-        elif q in name_upper or q in code:
+        elif any(a.startswith(q) or q in a for a in aliases):
             rank = 3
+        elif q in name_upper or q in code:
+            rank = 4
         else:
             continue
-        scored.append((rank, code, raw))
 
-    scored.sort(key=lambda item: (item[0], -int(item[2].get("nsg1", False)), item[1]))
-    results: list[StationInfo] = []
-    for _, _, raw in scored[: max(1, min(limit, 50))]:
-        results.append(
-            StationInfo(
-                code=raw["code"],
-                name=raw["name"],
-                state=raw.get("state", ""),
-                zone=raw.get("zone", ""),
-                lat=raw.get("lat"),
-                lon=raw.get("lon"),
-                platforms=int(raw.get("platforms", 3)),
-                nsg1=bool(raw.get("nsg1", False)),
-                crowd_penalty=int(raw.get("crowd_penalty", 0)),
-                redevelopment=bool(raw.get("redevelopment", False)),
+        direct_cnt = _direct_count(code)
+        conn_bucket = 0 if (direct_cnt is not None and direct_cnt > 0) else 1
+        scored.append(
+            (
+                conn_bucket if has_connection_context else 0,
+                rank,
+                -(direct_cnt or 0),
+                -int(raw.get("nsg1", False)),
+                code,
+                raw,
+                direct_cnt,
             )
         )
-    return results
+
+    scored.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
+    return [_station_from_raw(item[5], direct_trains=item[6]) for item in scored[:max_items]]
 
 
 def parse_hhmm(hhmm: str) -> time:
