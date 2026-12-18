@@ -73,12 +73,45 @@ export function createJourney(input: CreateJourneyInput) {
   });
 }
 
-export function launchGntBzaScDemo() {
+export function getTodayIstDate(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+export async function launchGntBzaScDemo(): Promise<JourneyRecord> {
+  try {
+    const existingList = await listJourneys("demo-user");
+    const existingDemo = existingList.journeys.find(
+      (j) =>
+        j.mode === "DEMO" &&
+        j.leg1.from_station === "GNT" &&
+        j.junction_code === "BZA" &&
+        j.leg2.to_station === "SC" &&
+        j.leg1.train_no === "17256" &&
+        j.leg2.train_no === "11020"
+    );
+    if (existingDemo) {
+      return await refreshJourney(existingDemo.journey_id, {
+        delay_1_minutes: 0,
+        data_age_minutes: 4,
+        leg1_status: "ON_TIME",
+        visibility_meters: 1200,
+      });
+    }
+  } catch {
+    // Fall back to creating a fresh demo trip below
+  }
+
   return createJourney({
     user_id: "demo-user",
     mode: "DEMO",
     linked_pnr: false,
-    travel_date: "2026-12-17",
+    travel_date: getTodayIstDate(),
     leg1_train_no: "17256",
     from_station: "GNT",
     junction_station: "BZA",

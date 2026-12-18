@@ -459,7 +459,9 @@ export function JourneyDashboardClient() {
               />
               <span>
                 {refundClock.deadlineLabel}:{" "}
-                <strong>{formatIstDateTime(refundClock.deadlineIso)}</strong>
+                <strong className="whitespace-nowrap">
+                  {formatIstDateTime(refundClock.deadlineIso)}
+                </strong>
               </span>
             </div>
             <p className="mt-3 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">

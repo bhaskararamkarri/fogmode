@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlertTriangle, Search, ShieldCheck } from "lucide-react";
 import { RouteMark } from "@/components/RouteMark";
-import { createJourney, getTrainsBetween, searchStations } from "@/lib/api";
+import {
+  createJourney,
+  getTodayIstDate,
+  getTrainsBetween,
+  searchStations,
+} from "@/lib/api";
 import type { JourneyMode, StationInfo, TrainSummary } from "@/lib/types";
 
 function StationPicker({
@@ -129,7 +134,7 @@ export default function PlanJourneyPage() {
     redevelopment: true,
   });
 
-  const [travelDate, setTravelDate] = useState("2026-12-18");
+  const [travelDate, setTravelDate] = useState(() => getTodayIstDate());
   const [leg1Trains, setLeg1Trains] = useState<TrainSummary[]>([]);
   const [leg2Trains, setLeg2Trains] = useState<TrainSummary[]>([]);
   const [leg1TrainNo, setLeg1TrainNo] = useState("17256");

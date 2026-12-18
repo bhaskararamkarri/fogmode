@@ -23,6 +23,7 @@ export default function MonitorDashboardPage() {
   const [status, setStatus] = useState<MonitorStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [clearingDemos, setClearingDemos] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
@@ -66,6 +67,29 @@ export default function MonitorDashboardPage() {
     }
   }
 
+  async function handleClearExtraDemos() {
+    if (!status) return;
+    const demoTrips = status.user_journeys.filter((j) => j.mode === "DEMO");
+    if (demoTrips.length <= 1) return;
+    setClearingDemos(true);
+    setError(null);
+    try {
+      await Promise.all(
+        demoTrips.slice(1).map((j) => deleteJourney(j.journey_id))
+      );
+      await loadStatus();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not remove extra demo trips"
+      );
+    } finally {
+      setClearingDemos(false);
+    }
+  }
+
+  const demoCount =
+    status?.user_journeys.filter((j) => j.mode === "DEMO").length ?? 0;
+
   return (
     <div className="animate-ops-enter space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -79,7 +103,21 @@ export default function MonitorDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {demoCount > 1 && (
+            <button
+              type="button"
+              onClick={handleClearExtraDemos}
+              disabled={clearingDemos}
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[#111827]/[0.10] bg-[#ffffff] px-3.5 text-[13px] font-medium text-[#dc2626] transition-colors duration-150 ease-ops hover:bg-[#dc2626]/10 disabled:opacity-50 dark:border-[#eef0f5]/[0.10] dark:bg-[#11141c] dark:text-[#ff8787]"
+            >
+              <span>
+                {clearingDemos
+                  ? "Removing extra demos..."
+                  : `Remove ${demoCount - 1} extra demo trips`}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={loadStatus}

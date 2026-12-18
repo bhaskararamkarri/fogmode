@@ -80,6 +80,14 @@ export default function AlertsCenterPage() {
     }
   }
 
+  const seenAlertKeys = new Set<string>();
+  const visibleAlerts = alerts.filter((al) => {
+    const key = `${al.journey_id}-${al.new_risk}-${al.junction_code}`;
+    if (seenAlertKeys.has(key)) return false;
+    seenAlertKeys.add(key);
+    return true;
+  });
+
   const journeyRouteById = new Map<string, string>();
   journeys.forEach((j) => {
     journeyRouteById.set(
@@ -107,13 +115,13 @@ export default function AlertsCenterPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
-            {alerts.length === 0 ? (
+            {visibleAlerts.length === 0 ? (
               <div className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-8 text-center text-[14px] text-[#4b5565] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] dark:text-[#a3a9b8]">
                 No warnings yet. Launch the 1-Click Demo on the Home page and
                 test a fog delay to see how warnings appear here.
               </div>
             ) : (
-              alerts.map((al) => (
+              visibleAlerts.map((al) => (
                 <article
                   key={al.alert_id}
                   className="rounded-[16px] border border-[#111827]/[0.08] bg-[#ffffff] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]"

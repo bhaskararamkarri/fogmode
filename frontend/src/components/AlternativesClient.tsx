@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft, Clock } from "lucide-react";
 import { RiskBadge } from "@/components/Badges";
-import { formatIstDateTime, getAlternatives, getJourney } from "@/lib/api";
+import {
+  formatIstDateTime,
+  formatIstTime,
+  getAlternatives,
+  getJourney,
+} from "@/lib/api";
 import type { AlternativeResponse, JourneyRecord } from "@/lib/types";
 import { useJourneyId } from "@/lib/useJourneyId";
 
@@ -153,10 +158,11 @@ export function AlternativesClient() {
                 </div>
 
                 <p className="mt-3 text-[13px] leading-[20px] text-[#4b5565] dark:text-[#a3a9b8]">
-                  {alt.rationale}
-                </p>
-                <p className="mt-2 text-[12px] text-[#b45309] dark:text-[#e5942d]">
-                  {alt.seat_disclaimer}
+                  Leaves {alt.board_station} at{" "}
+                  {formatIstTime(alt.departure_ist)} and reaches{" "}
+                  {alt.alight_station} at {formatIstTime(alt.arrival_ist)}, giving
+                  you +{alt.net_buffer_minutes} mins of extra transfer time at{" "}
+                  {altResp.junction_code}.
                 </p>
               </div>
             );
