@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from fogmode.models import IST, StationInfo, TrainSummary
+from fogmode.models import IST, StationInfo, TrainSummary, ZoneInfo
 
 BACKBONE_PATH = Path(__file__).resolve().parent / "data" / "railway_backbone.json.gz"
 
@@ -136,6 +136,116 @@ def resolve_route_code(code: str) -> str:
     return _CODE_EQUIVALENTS.get(upper, upper)
 
 
+def _zone_name(zone_code: str, data: dict[str, Any]) -> str:
+    if not zone_code:
+        return ""
+    z_info = data.get("zones", {}).get(zone_code)
+    if z_info:
+        return str(z_info.get("name", ""))
+    if zone_code == "UNVERIFIED":
+        return "Unverified Zone"
+    if zone_code == "TECHNICAL":
+        return "Technical Waypoint"
+    return zone_code
+
+
+def _resolve_zone_code(zone_code: str, data: dict[str, Any]) -> str | None:
+    needle = zone_code.strip().upper()
+    if not needle:
+        return None
+    for code in data.get("zones", {}):
+        if code.upper() == needle:
+            return code
+    if needle in {"UNVERIFIED", "TECHNICAL"}:
+        return needle
+    return None
+
+
+def list_zones() -> list[ZoneInfo]:
+    """Return all Indian Railways zones in catalog order with live station counts."""
+    data = load_backbone()
+    zones_map = data.get("zones", {})
+    counts: dict[str, int] = {}
+    for st in data["stations"].values():
+        zc = st.get("zone", "")
+        if zc:
+            counts[zc] = counts.get(zc, 0) + 1
+    result: list[ZoneInfo] = []
+    for code, z in zones_map.items():
+        result.append(
+            ZoneInfo(
+                code=code,
+                name=str(z.get("name", code)),
+                headquarters=str(z.get("headquarters", "")),
+                category=str(z.get("category", "zonal")),
+                station_count=int(counts.get(code, 0)),
+                note=str(z.get("note", "")),
+            )
+        )
+    return result
+
+
+def get_zone_stations(
+    zone_code: str,
+    query: str = "",
+    limit: int = 100,
+    offset: int = 0,
+) -> tuple[ZoneInfo | None, int, list[StationInfo]]:
+    """Return zone metadata and paginated stations inside that zone."""
+    data = load_backbone()
+    canonical = _resolve_zone_code(zone_code, data)
+    if canonical is None:
+        return None, 0, []
+
+    zones_map = data.get("zones", {})
+    q = query.strip().upper()
+    matched: list[dict[str, Any]] = []
+    for raw in data["stations"].values():
+        if raw.get("zone") != canonical:
+            continue
+        if q:
+            code_u = raw["code"].upper()
+            name_u = raw["name"].upper()
+            state_u = raw.get("state", "").upper()
+            if q not in code_u and q not in name_u and q not in state_u:
+                continue
+        matched.append(raw)
+
+    matched.sort(
+        key=lambda r: (
+            -int(r.get("nsg1", False)),
+            -int(r.get("platforms", 3)),
+            r.get("name", "").upper(),
+            r.get("code", ""),
+        )
+    )
+    total = len(matched)
+    page_limit = max(1, min(limit, 500))
+    page_offset = max(0, offset)
+    page_items = [_station_from_raw(r) for r in matched[page_offset : page_offset + page_limit]]
+
+    if canonical in zones_map:
+        z_raw = zones_map[canonical]
+        zone_info = ZoneInfo(
+            code=canonical,
+            name=str(z_raw.get("name", canonical)),
+            headquarters=str(z_raw.get("headquarters", "")),
+            category=str(z_raw.get("category", "zonal")),
+            station_count=sum(1 for r in data["stations"].values() if r.get("zone") == canonical),
+            note=str(z_raw.get("note", "")),
+        )
+    else:
+        zone_info = ZoneInfo(
+            code=canonical,
+            name=_zone_name(canonical, data),
+            headquarters="—",
+            category="other",
+            station_count=sum(1 for r in data["stations"].values() if r.get("zone") == canonical),
+            note="Non-zonal entries preserved transparently for data honesty.",
+        )
+    return zone_info, total, page_items
+
+
 def get_station(code: str) -> StationInfo | None:
     """Fetch enriched station metadata by station code (case-insensitive)."""
     upper = code.strip().upper()
@@ -146,26 +256,19 @@ def get_station(code: str) -> StationInfo | None:
         raw = data["stations"].get(mapped)
     if not raw:
         return None
-    return StationInfo(
-        code=raw["code"],
-        name=raw["name"],
-        state=raw.get("state", ""),
-        zone=raw.get("zone", ""),
-        lat=raw.get("lat"),
-        lon=raw.get("lon"),
-        platforms=int(raw.get("platforms", 3)),
-        nsg1=bool(raw.get("nsg1", False)),
-        crowd_penalty=int(raw.get("crowd_penalty", 0)),
-        redevelopment=bool(raw.get("redevelopment", False)),
-    )
+    return _station_from_raw(raw)
 
 
 def _station_from_raw(raw: dict[str, Any], direct_trains: int | None = None) -> StationInfo:
+    data = load_backbone()
+    zone_code = raw.get("zone", "")
     return StationInfo(
         code=raw["code"],
         name=raw["name"],
         state=raw.get("state", ""),
-        zone=raw.get("zone", ""),
+        zone=zone_code,
+        zone_name=_zone_name(zone_code, data),
+        zone_source=raw.get("zone_source", ""),
         lat=raw.get("lat"),
         lon=raw.get("lon"),
         platforms=int(raw.get("platforms", 3)),
@@ -182,6 +285,7 @@ def search_stations(
     connected_from: str | None = None,
     connected_to: str | None = None,
     travel_date: date | None = None,
+    zone: str | None = None,
 ) -> list[StationInfo]:
     """Search stations by code, name, or city alias, prioritizing connected stations."""
     q = query.strip().upper()
@@ -192,6 +296,9 @@ def search_stations(
     data = load_backbone()
     stations = data["stations"]
     max_items = max(1, min(limit, 50))
+    canonical_zone = _resolve_zone_code(zone, data) if zone else None
+    if zone and canonical_zone is None:
+        return []
 
     counts: dict[str, int] = {}
     has_connection_context = bool(from_route or to_route)
@@ -208,6 +315,8 @@ def search_stations(
         if has_connection_context:
             ranked_connected: list[tuple[int, int, str, dict[str, Any]]] = []
             for code, raw in stations.items():
+                if canonical_zone and raw.get("zone") != canonical_zone:
+                    continue
                 dt = counts.get(resolve_route_code(code), 0)
                 if dt > 0:
                     ranked_connected.append((-dt, -int(raw.get("nsg1", False)), code, raw))
@@ -216,6 +325,10 @@ def search_stations(
                 _station_from_raw(raw, direct_trains=counts.get(resolve_route_code(raw["code"]), 0))
                 for _, _, _, raw in ranked_connected[:max_items]
             ]
+
+        if canonical_zone:
+            _, _, zoned = get_zone_stations(canonical_zone, limit=max_items, offset=0)
+            return zoned
 
         defaults: list[StationInfo] = []
         for code in _DEFAULT_POPULAR_CODES:
@@ -230,6 +343,8 @@ def search_stations(
     scored: list[tuple[int, int, int, int, str, dict[str, Any], int | None]] = []
 
     for code, raw in stations.items():
+        if canonical_zone and raw.get("zone") != canonical_zone:
+            continue
         name_upper = raw["name"].upper()
         words = name_upper.split()
         aliases = alias_index.get(code, ())

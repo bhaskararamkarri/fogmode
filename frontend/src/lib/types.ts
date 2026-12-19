@@ -2,11 +2,39 @@ export type RiskStatus = "SAFE" | "AT_RISK" | "HIGH_RISK" | "MISSED";
 export type FreshnessTier = "FRESH" | "AGING" | "DEGRADED" | "STALE";
 export type JourneyMode = "LIVE" | "DEMO";
 
+export interface ZoneInfo {
+  code: string;
+  name: string;
+  headquarters: string;
+  category: string;
+  station_count: number;
+  note: string;
+}
+
+export interface ZonesListResponse {
+  zone_count: number;
+  verified_station_count: number;
+  unverified_station_count: number;
+  technical_station_count: number;
+  zones: ZoneInfo[];
+}
+
+export interface ZoneDetailResponse {
+  zone: ZoneInfo;
+  query: string;
+  total_stations: number;
+  offset: number;
+  limit: number;
+  stations: StationInfo[];
+}
+
 export interface StationInfo {
   code: string;
   name: string;
   state: string;
   zone: string;
+  zone_name?: string;
+  zone_source?: string;
   lat: number | null;
   lon: number | null;
   platforms: number;

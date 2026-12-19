@@ -6,6 +6,8 @@ import type {
   MonitorStatusResponse,
   StationInfo,
   TrainSummary,
+  ZoneDetailResponse,
+  ZonesListResponse,
 } from "./types";
 
 const API_BASE = (
@@ -293,6 +295,24 @@ export function listAlerts(userId = "demo-user") {
 export function getMonitorStatus(userId = "demo-user") {
   return requestJson<MonitorStatusResponse>(
     `/v1/monitor/status?user_id=${encodeURIComponent(userId)}`
+  );
+}
+
+export function listZones() {
+  return requestJson<ZonesListResponse>("/v1/zones");
+}
+
+export function getZoneStations(
+  zoneCode: string,
+  opts?: { q?: string; limit?: number; offset?: number }
+) {
+  const qs = new URLSearchParams();
+  if (opts?.q) qs.set("q", opts.q);
+  if (opts?.limit) qs.set("limit", String(opts.limit));
+  if (opts?.offset) qs.set("offset", String(opts.offset));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<ZoneDetailResponse>(
+    `/v1/zones/${encodeURIComponent(zoneCode)}${suffix}`
   );
 }
 

@@ -19,6 +19,18 @@ function formatStationTitle(rawName: string): string {
     .join(" ");
 }
 
+function formatSubtitle(st: StationInfo): string {
+  const parts: string[] = [];
+  if (st.zone && st.zone !== "UNVERIFIED" && st.zone !== "TECHNICAL") {
+    parts.push(st.zone);
+  }
+  if (st.state) {
+    parts.push(st.state);
+  }
+  parts.push(`${st.platforms} platforms`);
+  return parts.join(" · ");
+}
+
 export function formatStationValue(st: StationInfo): string {
   return `${formatStationTitle(st.name)} (${st.code})`;
 }
@@ -298,8 +310,7 @@ export function StationPicker({
                                 </span>
                               </div>
                               <div className="mt-0.5 truncate text-[11px] text-[#64748b] dark:text-[#8b93a7]">
-                                {st.state ? `${st.state} · ` : ""}
-                                {st.platforms} platforms
+                                {formatSubtitle(st)}
                               </div>
                             </div>
                             <span className="shrink-0 rounded-full bg-[#f0fdf4] px-2.5 py-0.5 text-[11px] font-bold text-[#15803d] tabular-nums dark:bg-[#30a46c]/15 dark:text-[#5ad297]">
@@ -357,8 +368,7 @@ export function StationPicker({
                                 </span>
                               </div>
                               <div className="mt-0.5 truncate text-[11px] text-[#64748b] dark:text-[#8b93a7]">
-                                {st.state ? `${st.state} · ` : ""}
-                                {st.platforms} platforms
+                                {formatSubtitle(st)}
                               </div>
                             </div>
                           </button>

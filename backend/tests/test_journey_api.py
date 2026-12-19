@@ -298,3 +298,38 @@ class TestJourneyApiEndpoints:
             handler(_http_event("POST", f"/v1/journeys/{jid}/refresh"), {})
         )
         assert code == 429
+
+    def test_zones_endpoints_and_search_zone_filter(self) -> None:
+        handler, _ = self._build_handler()
+
+        code, health = _parse_resp(handler(_http_event("GET", "/v1/health"), {}))
+        assert code == 200
+        assert health["zone_count"] == 19
+
+        code, zones_resp = _parse_resp(handler(_http_event("GET", "/v1/zones"), {}))
+        assert code == 200
+        assert zones_resp["zone_count"] == 19
+        assert zones_resp["verified_station_count"] >= 8500
+        assert zones_resp["technical_station_count"] == 23
+        by_code = {z["code"]: z for z in zones_resp["zones"]}
+        assert by_code["SCoR"]["headquarters"] == "Visakhapatnam"
+        assert by_code["MTP"]["category"] == "metro"
+
+        code, scor = _parse_resp(
+            handler(_http_event("GET", "/v1/zones/scor", {"q": "BZA", "limit": "10"}), {})
+        )
+        assert code == 200
+        assert scor["zone"]["code"] == "SCoR"
+        assert scor["total_stations"] >= 1
+        assert any(s["code"] == "BZA" for s in scor["stations"])
+
+        code, missing = _parse_resp(handler(_http_event("GET", "/v1/zones/NOPE"), {}))
+        assert code == 404
+
+        code, filtered = _parse_resp(
+            handler(_http_event("GET", "/v1/stations/search", {"q": "Delhi", "zone": "NR"}), {})
+        )
+        assert code == 200
+        assert filtered["zone"] == "NR"
+        assert len(filtered["stations"]) >= 1
+        assert all(s["zone"] == "NR" for s in filtered["stations"])

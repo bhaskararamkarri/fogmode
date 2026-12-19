@@ -7,14 +7,26 @@ compressed JSON artifact at backend/fogmode/data/railway_backbone.json.gz.
 
 from __future__ import annotations
 
+import argparse
+import csv
 import gzip
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from enrich_zones import enrich_station_zones, load_wikidata_zones
+
+ROOT_DIR = SCRIPTS_DIR.parent
 RAW_STATIONS_PATH = ROOT_DIR / "data" / "raw" / "stations.json"
 RAW_TRAINS_PATH = ROOT_DIR / "data" / "raw" / "trains.json"
+WIKIDATA_PATH = ROOT_DIR / "data" / "raw" / "wikidata_stations_divisions.json"
+ZONES_CATALOG_PATH = ROOT_DIR / "data" / "zones_catalog.json"
+ZONE_OVERRIDES_PATH = ROOT_DIR / "data" / "zone_overrides.json"
 OUTPUT_PATH = ROOT_DIR / "backend" / "fogmode" / "data" / "railway_backbone.json.gz"
 
 # Major junction platform counts & NSG-1 complexity enrichment (per GEMINI.md)
@@ -163,13 +175,42 @@ def build_backbone(
             "stops": stops,
         }
 
+    zones_catalog = json.loads(ZONES_CATALOG_PATH.read_text(encoding="utf-8"))
+    valid_zones = {z["code"] for z in zones_catalog}
+    overrides = (
+        json.loads(ZONE_OVERRIDES_PATH.read_text(encoding="utf-8"))
+        if ZONE_OVERRIDES_PATH.exists()
+        else {}
+    )
+    wikidata_zones = load_wikidata_zones(WIKIDATA_PATH)
+
+    zone_stats = enrich_station_zones(
+        stations=stations,
+        trains=trains,
+        valid_zones=valid_zones,
+        overrides=overrides,
+        wikidata_zones=wikidata_zones,
+    )
+
+    zones_map: dict[str, dict[str, Any]] = {}
+    for z in zones_catalog:
+        code = z["code"]
+        zones_map[code] = {
+            **z,
+            "station_count": zone_stats["by_zone"].get(code, 0),
+        }
+
     payload = {
         "meta": {
-            "source": "prasenjit-27/Indian-Railway-Data",
+            "source": "prasenjit-27/Indian-Railway-Data + Wikidata P5696 + audited overrides",
             "station_count": len(stations),
             "train_count": len(trains),
+            "zone_count": len(zones_catalog),
+            "verified_zone_count": zone_stats["verified_zone_count"],
+            "zone_sources": zone_stats["by_source"],
             "aliases": aliases,
         },
+        "zones": zones_map,
         "stations": stations,
         "trains": trains,
     }
@@ -182,12 +223,56 @@ def build_backbone(
     return {
         "station_count": len(stations),
         "train_count": len(trains),
+        "zone_count": len(zones_catalog),
+        "verified_zone_count": zone_stats["verified_zone_count"],
+        "zone_sources": zone_stats["by_source"],
+        "by_zone": zone_stats["by_zone"],
         "raw_bytes": len(raw_bytes),
         "gz_bytes": output_path.stat().st_size,
         "output_path": str(output_path),
     }
 
 
+def export_stations_csv(output_csv: Path, backbone_path: Path = OUTPUT_PATH) -> dict[str, Any]:
+    """Export all stations sorted by zone into a UTF-8 CSV (Excel friendly)."""
+    with gzip.open(backbone_path, "rt", encoding="utf-8") as f:
+        data = json.load(f)
+    zones_map = data.get("zones", {})
+    stations = list(data["stations"].values())
+
+    def _sort_key(s: dict[str, Any]) -> tuple[int, str, str, str]:
+        z = s.get("zone") or ""
+        rank = 0 if z in zones_map else (1 if z == "UNVERIFIED" else 2)
+        return (rank, z, (s.get("name") or "").upper(), s.get("code") or "")
+
+    stations.sort(key=_sort_key)
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
+    with output_csv.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["code", "name", "zone", "zone_name", "zone_source", "state", "platforms"])
+        for s in stations:
+            z = s.get("zone") or ""
+            z_name = zones_map.get(z, {}).get("name", z)
+            w.writerow(
+                [
+                    s.get("code", ""),
+                    s.get("name", ""),
+                    z,
+                    z_name,
+                    s.get("zone_source", ""),
+                    s.get("state", ""),
+                    s.get("platforms", ""),
+                ]
+            )
+    return {"csv_path": str(output_csv), "rows": len(stations), "bytes": output_csv.stat().st_size}
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--export-csv", type=Path, default=None)
+    args = parser.parse_args()
+
     stats = build_backbone()
+    if args.export_csv:
+        stats["csv"] = export_stations_csv(args.export_csv)
     print(json.dumps(stats, indent=2))

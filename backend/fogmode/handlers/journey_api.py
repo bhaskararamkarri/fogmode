@@ -28,6 +28,8 @@ from fogmode.backbone import (
     find_trains_between,
     get_station,
     get_train_leg_schedule,
+    get_zone_stations,
+    list_zones,
     load_backbone,
     search_stations,
 )
@@ -152,6 +154,43 @@ def create_app_handler(
             "region": os.getenv("AWS_REGION", "ap-south-1"),
             "station_count": meta["station_count"],
             "train_count": meta["train_count"],
+            "zone_count": meta.get("zone_count", len(load_backbone().get("zones", {}))),
+        }
+
+    @app.get("/v1/zones")
+    def zones_list() -> dict[str, Any]:
+        zones = list_zones()
+        data = load_backbone()
+        unverified_count = sum(1 for s in data["stations"].values() if s.get("zone") == "UNVERIFIED")
+        technical_count = sum(1 for s in data["stations"].values() if s.get("zone") == "TECHNICAL")
+        return {
+            "zone_count": len(zones),
+            "verified_station_count": sum(z.station_count for z in zones),
+            "unverified_station_count": unverified_count,
+            "technical_station_count": technical_count,
+            "zones": [z.model_dump(mode="json") for z in zones],
+        }
+
+    @app.get("/v1/zones/<zone_code>")
+    def zone_detail(zone_code: str) -> dict[str, Any]:
+        q = app.current_event.get_query_string_value("q", default_value="") or ""
+        limit_raw = app.current_event.get_query_string_value("limit", default_value="100") or "100"
+        offset_raw = app.current_event.get_query_string_value("offset", default_value="0") or "0"
+        try:
+            limit = max(1, min(int(limit_raw), 250))
+            offset = max(0, int(offset_raw))
+        except ValueError as exc:
+            raise BadRequestError("limit and offset must be integers") from exc
+        zone_info, total, stations = get_zone_stations(zone_code, query=q, limit=limit, offset=offset)
+        if zone_info is None:
+            raise NotFoundError(f"Zone '{zone_code}' not found.")
+        return {
+            "zone": zone_info.model_dump(mode="json"),
+            "query": q,
+            "total_stations": total,
+            "offset": offset,
+            "limit": limit,
+            "stations": [s.model_dump(mode="json") for s in stations],
         }
 
     @app.get("/v1/stations/search")
@@ -163,6 +202,9 @@ def create_app_handler(
         )
         connected_to = (
             app.current_event.get_query_string_value("to", default_value=None) or None
+        )
+        zone_filter = (
+            app.current_event.get_query_string_value("zone", default_value=None) or None
         )
         date_str = app.current_event.get_query_string_value("date", default_value=None)
         try:
@@ -181,11 +223,13 @@ def create_app_handler(
             connected_from=connected_from,
             connected_to=connected_to,
             travel_date=parsed_date,
+            zone=zone_filter,
         )
         return {
             "query": q,
             "connected_from": connected_from,
             "connected_to": connected_to,
+            "zone": zone_filter,
             "stations": [s.model_dump(mode="json") for s in hits],
         }
 

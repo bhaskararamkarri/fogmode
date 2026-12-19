@@ -9,6 +9,7 @@ import {
   Bell,
   ChevronDown,
   Clock,
+  MapPin,
   Play,
   TrainFront,
 } from "lucide-react";
@@ -209,6 +210,30 @@ export default function LandingPage() {
             of the next trains you can still catch.
           </p>
         </div>
+      </section>
+
+      {/* Railway Zones Directory Link */}
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-[18px] border border-[#111622]/[0.08] bg-white px-6 py-4 shadow-[0_4px_16px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-[#fef3c7] text-[#b45309] dark:bg-[#e5942d]/15 dark:text-[#f59e0b]">
+            <MapPin className="h-5 w-5" strokeWidth={1.9} />
+          </span>
+          <div>
+            <div className="text-[15px] font-bold text-[#111622] dark:text-[#eef0f5]">
+              All 19 Railway Zones
+            </div>
+            <div className="text-[13px] text-[#64748b] dark:text-[#8b93a7]">
+              Browse every Indian Railways zone — including South Coast Railway (SCoR) — and search all stations inside each zone.
+            </div>
+          </div>
+        </div>
+        <Link
+          href="/zones"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#111622]/15 bg-[#faf9f5] px-4 text-[13px] font-semibold text-[#111622] transition-colors hover:bg-[#fef3c7] hover:text-[#b45309] dark:border-[#eef0f5]/15 dark:bg-[#1a1e28] dark:text-[#eef0f5] dark:hover:bg-[#252b3b]"
+        >
+          <span>Browse zones</span>
+          <ArrowRight className="h-4 w-4" strokeWidth={2} />
+        </Link>
       </section>
 
       {/* Collapsed Technical Details Accordion (Home Only) */}

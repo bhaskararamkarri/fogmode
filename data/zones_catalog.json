@@ -1,0 +1,135 @@
+[
+  {
+    "code": "CR",
+    "name": "Central Railway",
+    "headquarters": "Mumbai CSMT",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "ER",
+    "name": "Eastern Railway",
+    "headquarters": "Kolkata",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "ECR",
+    "name": "East Central Railway",
+    "headquarters": "Hajipur",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "ECoR",
+    "name": "East Coast Railway",
+    "headquarters": "Bhubaneswar",
+    "category": "zonal",
+    "note": "Includes Khurda Road, Sambalpur, and Rayagada divisions after June 2026 reorganization."
+  },
+  {
+    "code": "NR",
+    "name": "Northern Railway",
+    "headquarters": "New Delhi",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "NCR",
+    "name": "North Central Railway",
+    "headquarters": "Prayagraj",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "NER",
+    "name": "North Eastern Railway",
+    "headquarters": "Gorakhpur",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "NFR",
+    "name": "Northeast Frontier Railway",
+    "headquarters": "Maligaon, Guwahati",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "NWR",
+    "name": "North Western Railway",
+    "headquarters": "Jaipur",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "SR",
+    "name": "Southern Railway",
+    "headquarters": "Chennai",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "SCR",
+    "name": "South Central Railway",
+    "headquarters": "Secunderabad",
+    "category": "zonal",
+    "note": "Retains Secunderabad, Hyderabad, and Nanded divisions after SCoR launched on June 1, 2026."
+  },
+  {
+    "code": "SCoR",
+    "name": "South Coast Railway",
+    "headquarters": "Visakhapatnam",
+    "category": "zonal",
+    "note": "18th official zone, operational June 1, 2026 (Vijayawada, Guntur, Guntakal, and Visakhapatnam divisions)."
+  },
+  {
+    "code": "SER",
+    "name": "South Eastern Railway",
+    "headquarters": "Kolkata (Garden Reach)",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "SECR",
+    "name": "South East Central Railway",
+    "headquarters": "Bilaspur",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "SWR",
+    "name": "South Western Railway",
+    "headquarters": "Hubballi",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "WR",
+    "name": "Western Railway",
+    "headquarters": "Mumbai Churchgate",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "WCR",
+    "name": "West Central Railway",
+    "headquarters": "Jabalpur",
+    "category": "zonal",
+    "note": ""
+  },
+  {
+    "code": "MTP",
+    "name": "Metro Railway, Kolkata",
+    "headquarters": "Kolkata",
+    "category": "metro",
+    "note": "Rapid transit metro zone; mainline intercity train routes do not call at metro stations."
+  },
+  {
+    "code": "KR",
+    "name": "Konkan Railway",
+    "headquarters": "Navi Mumbai",
+    "category": "psu",
+    "note": "Independent PSU railway corporation operating the Konkan coast line."
+  }
+]

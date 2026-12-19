@@ -49,11 +49,22 @@ class NotificationChannel(StrEnum):
     SMS_DLT_READY = "SMS_DLT_READY"
 
 
+class ZoneInfo(BaseModel):
+    code: str
+    name: str
+    headquarters: str
+    category: str = "zonal"
+    station_count: int = 0
+    note: str = ""
+
+
 class StationInfo(BaseModel):
     code: str
     name: str
     state: str = ""
     zone: str = ""
+    zone_name: str = ""
+    zone_source: str = ""
     lat: float | None = None
     lon: float | None = None
     platforms: int = 3
