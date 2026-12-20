@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -151,9 +152,67 @@ export default function ZonesPage() {
         </div>
       )}
 
+      {/* Mobile Swipeable Zone Pills (< lg) */}
+      {!loadingZones && zones.length > 0 && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+          {zones.map((z) => {
+            const active = z.code === selectedZone;
+            return (
+              <button
+                key={z.code}
+                type="button"
+                onClick={() => selectZone(z.code)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-bold transition-colors ${
+                  active
+                    ? "bg-[#111622] text-white dark:bg-[#f59e0b] dark:text-[#0b0d14]"
+                    : "border border-[#111622]/[0.1] bg-white text-[#334155] dark:border-[#eef0f5]/[0.12] dark:bg-[#11141c] dark:text-[#cbd5e1]"
+                }`}
+              >
+                {z.code} · {z.station_count.toLocaleString("en-IN")}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Mobile Selected Zone Photo Banner (< lg) */}
+      {activeZoneInfo && (
+        <div className="relative h-[116px] overflow-hidden rounded-[20px] shadow-[0_8px_22px_rgba(17,22,34,0.12)] lg:hidden">
+          <Image
+            src="/scene-platform.jpg"
+            alt="Indian railway station platform"
+            fill
+            className="object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-t from-[#0b0d14]/92 via-[#0b0d14]/60 to-[#0b0d14]/25"
+          />
+          <div className="absolute inset-0 flex flex-col justify-between p-3.5 text-white">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#fcd34d]">
+              {activeZoneInfo.code} ·{" "}
+              {activeZoneInfo.category === "metro"
+                ? "Metro zone"
+                : activeZoneInfo.category === "psu"
+                ? "Konkan Railway"
+                : "Official IR zone"}
+            </span>
+            <div>
+              <div className="text-[18px] font-extrabold leading-tight">
+                {activeZoneInfo.name}
+              </div>
+              <div className="mt-0.5 text-[11px] text-white/85">
+                HQ: {activeZoneInfo.headquarters} ·{" "}
+                {activeZoneInfo.station_count.toLocaleString("en-IN")} stations
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-        {/* Left: All 19 Zones */}
-        <aside className="rounded-[22px] border border-[#111622]/[0.08] bg-white p-3 shadow-[0_4px_16px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+        {/* Left: All 19 Zones (Desktop Sidebar >= lg) */}
+        <aside className="hidden rounded-[22px] border border-[#111622]/[0.08] bg-white p-3 shadow-[0_4px_16px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] lg:block">
           <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-[#64748b] dark:text-[#8b93a7]">
             All {zones.length || 19} Zones
           </div>
@@ -209,7 +268,7 @@ export default function ZonesPage() {
         {/* Right: Stations in Selected Zone */}
         <section className="rounded-[22px] border border-[#111622]/[0.08] bg-white p-5 shadow-[0_4px_16px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#111622]/[0.07] pb-4 dark:border-[#eef0f5]/[0.08]">
-            <div>
+            <div className="hidden lg:block">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-[#fef3c7] text-[#b45309] dark:bg-[#e5942d]/15 dark:text-[#f59e0b]">
                   <MapPin className="h-4 w-4" strokeWidth={2} />
@@ -272,7 +331,40 @@ export default function ZonesPage() {
             </div>
           ) : (
             <>
-              <div className="mt-4 overflow-x-auto">
+              {/* Mobile Stacked Station Cards (< md) */}
+              <div className="mt-4 space-y-2.5 md:hidden">
+                {stations.map((st) => (
+                  <div
+                    key={st.code}
+                    className="flex items-center justify-between gap-3 rounded-[16px] border border-[#111622]/[0.07] bg-[#faf9f5] px-3.5 py-3 dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[14px] font-bold text-[#111622] dark:text-[#eef0f5]">
+                          {formatStationTitle(st.name)}
+                        </span>
+                        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#334155] dark:bg-white/10 dark:text-[#eef0f5]">
+                          {st.code}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-[#64748b] dark:text-[#8b93a7]">
+                        {st.state ? `${st.state} · ` : ""}
+                        {st.platforms} platforms
+                      </div>
+                    </div>
+                    <Link
+                      href="/plan"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#fef3c7] px-3 text-[12px] font-bold text-[#b45309] dark:bg-[#e5942d]/20 dark:text-[#fcd34d]"
+                    >
+                      Plan
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table (>= md) */}
+              <div className="mt-4 hidden overflow-x-auto md:block">
                 <table className="w-full min-w-[520px] border-collapse text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-[#111622]/[0.08] text-[11px] font-bold uppercase tracking-wider text-[#64748b] dark:border-[#eef0f5]/[0.08] dark:text-[#8b93a7]">

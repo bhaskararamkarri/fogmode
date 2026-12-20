@@ -8,6 +8,9 @@ import {
   Clock,
   CloudFog,
   RefreshCw,
+  Share2,
+  SlidersHorizontal,
+  WifiOff,
 } from "lucide-react";
 import {
   Bar,
@@ -25,6 +28,7 @@ import {
   ProvenanceBadge,
   RiskBadge,
 } from "@/components/Badges";
+import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { RouteMark } from "@/components/RouteMark";
 import {
   formatIstDateTime,
@@ -32,6 +36,12 @@ import {
   getJourney,
   refreshJourney,
 } from "@/lib/api";
+import {
+  formatCountdown,
+  loadTripSnapshot,
+  saveTripSnapshot,
+  shareTripSummary,
+} from "@/lib/mobile";
 import type { JourneyRecord } from "@/lib/types";
 import { useJourneyId } from "@/lib/useJourneyId";
 
@@ -86,12 +96,23 @@ export function JourneyDashboardClient() {
   const [simAge, setSimAge] = useState(4);
   const [simStatus, setSimStatus] = useState("ON_TIME");
   const [simVis, setSimVis] = useState(1200);
+  const [simSheetOpen, setSimSheetOpen] = useState(false);
+  const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const loadJourney = useCallback(async () => {
     if (!journeyId) return;
     try {
       const data = await getJourney(journeyId);
       setJourney(data);
+      saveTripSnapshot(data);
+      setOfflineSavedAt(null);
       if (data.demo_overrides) {
         setSimDelay(data.demo_overrides.delay_1_minutes);
         setSimAge(data.demo_overrides.data_age_minutes);
@@ -100,7 +121,14 @@ export function JourneyDashboardClient() {
       }
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load this trip");
+      const cached = loadTripSnapshot(journeyId);
+      if (cached) {
+        setJourney(cached.journey);
+        setOfflineSavedAt(cached.savedAtIso);
+        setError(null);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not load this trip");
+      }
     } finally {
       setLoading(false);
     }
@@ -109,6 +137,15 @@ export function JourneyDashboardClient() {
   useEffect(() => {
     loadJourney();
   }, [loadJourney]);
+
+  async function handleShare() {
+    if (!journey) return;
+    const result = await shareTripSummary(journey);
+    if (result === "copied") {
+      setShareNote("Copied!");
+      setTimeout(() => setShareNote(null), 2000);
+    }
+  }
 
   async function handleRefresh(overrides?: {
     delay_1_minutes: number;
@@ -122,6 +159,8 @@ export function JourneyDashboardClient() {
     try {
       const updated = await refreshJourney(journey.journey_id, overrides);
       setJourney(updated);
+      saveTripSnapshot(updated);
+      setOfflineSavedAt(null);
       if (overrides) {
         setSimDelay(overrides.delay_1_minutes);
         setSimAge(overrides.data_age_minutes);
@@ -155,6 +194,7 @@ export function JourneyDashboardClient() {
 
   const { risk, telemetry, leg1, leg2, weather } = journey;
   const refundClock = computeRefundClock(journey);
+  const countdown = formatCountdown(refundClock.deadlineIso, nowMs);
 
   const isSafe = risk.risk_status === "SAFE";
   const isMissed = risk.risk_status === "MISSED";
@@ -219,13 +259,26 @@ export function JourneyDashboardClient() {
       : `${risk.net_buffer_minutes} mins`;
 
   return (
-    <div className="animate-ops-enter space-y-6">
+    <div className="animate-ops-enter space-y-5 pb-16 md:space-y-6 md:pb-0">
+      {offlineSavedAt && (
+        <div className="flex items-center gap-2.5 rounded-[14px] border border-[#d97706]/30 bg-[#fffbeb] px-4 py-2.5 text-[12px] font-medium text-[#92400e] dark:border-[#e5942d]/35 dark:bg-[#e5942d]/10 dark:text-[#fcd34d]">
+          <WifiOff className="h-4 w-4 shrink-0" strokeWidth={1.9} />
+          <span>
+            Offline copy — showing your last saved check from{" "}
+            <strong className="whitespace-nowrap">
+              {formatIstDateTime(offlineSavedAt)}
+            </strong>
+            .
+          </span>
+        </div>
+      )}
+
       {/* Crisp Non-Wrapping Trip Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[#111622]/[0.08] bg-white p-6 shadow-[0_6px_22px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[#111622]/[0.08] bg-white p-5 shadow-[0_6px_22px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] md:p-6">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <RouteMark className="h-3 w-7 shrink-0" />
-            <h1 className="text-[24px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[26px]">
+            <h1 className="text-[22px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[26px]">
               {leg1.from_station} → {journey.junction_code} → {leg2.to_station}
             </h1>
             <RiskBadge status={risk.risk_status} />
@@ -245,7 +298,16 @@ export function JourneyDashboardClient() {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#111622]/[0.12] bg-white px-3.5 text-[13px] font-semibold transition-colors hover:bg-[#faf9f5] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28] dark:hover:bg-[#232936]"
+          >
+            <Share2 className="h-4 w-4" strokeWidth={1.8} />
+            <span>{shareNote || "Share"}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => handleRefresh()}
@@ -261,7 +323,7 @@ export function JourneyDashboardClient() {
 
           <Link
             href={`/journeys/${journey.journey_id}/alternatives`}
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#b45309] px-5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#92400e]"
+            className="hidden h-10 items-center gap-2 rounded-full bg-[#b45309] px-5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-[#92400e] md:inline-flex"
           >
             <span>See next trains</span>
             <ArrowRight className="h-4 w-4" strokeWidth={2} />
@@ -536,16 +598,27 @@ export function JourneyDashboardClient() {
             <div className="mt-1.5 text-[13px] font-semibold text-[#b45309] dark:text-[#f59e0b]">
               {refundClock.title}
             </div>
-            <div className="mt-3 flex items-center gap-2 rounded-[12px] border border-[#111622]/[0.08] bg-[#faf9f5] px-3.5 py-3 text-[13px] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
-              <Clock
-                className="h-4 w-4 shrink-0 text-[#64748b]"
-                strokeWidth={1.8}
-              />
-              <span>
-                {refundClock.deadlineLabel}:{" "}
-                <strong className="whitespace-nowrap">
-                  {formatIstDateTime(refundClock.deadlineIso)}
-                </strong>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#111622]/[0.08] bg-[#faf9f5] px-3.5 py-3 text-[13px] tabular-nums dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
+              <div className="flex items-center gap-2">
+                <Clock
+                  className="h-4 w-4 shrink-0 text-[#64748b]"
+                  strokeWidth={1.8}
+                />
+                <span>
+                  {refundClock.deadlineLabel}:{" "}
+                  <strong className="whitespace-nowrap">
+                    {formatIstDateTime(refundClock.deadlineIso)}
+                  </strong>
+                </span>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                  countdown.urgent
+                    ? "bg-[#fee2e2] text-[#dc2626] dark:bg-[#e5484d]/20 dark:text-[#fca5a5]"
+                    : "bg-[#fef3c7] text-[#b45309] dark:bg-[#e5942d]/20 dark:text-[#fcd34d]"
+                }`}
+              >
+                {countdown.text}
               </span>
             </div>
             <p className="mt-3 text-[12px] leading-[18px] text-[#475569] dark:text-[#a3a9b8]">
@@ -555,11 +628,11 @@ export function JourneyDashboardClient() {
         </div>
       </div>
 
-      {/* Demo Simulator Drawer: ONLY visible in DEMO mode */}
+      {/* Demo Simulator Drawer: desktop inline, mobile inside bottom sheet */}
       {journey.mode === "DEMO" && (
         <section
           data-testid="demo-simulator-drawer"
-          className="rounded-[22px] border border-[#111622]/[0.08] bg-[#faf9f5] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]"
+          className="hidden rounded-[22px] border border-[#111622]/[0.08] bg-[#faf9f5] p-6 dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24] md:block"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -694,6 +767,166 @@ export function JourneyDashboardClient() {
             </div>
           </div>
         </section>
+      )}
+
+      {/* Mobile Sticky Action Bar (floats cleanly above bottom tab bar) */}
+      <div className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+72px)] left-3 right-3 z-30 flex gap-2.5 md:hidden">
+        {journey.mode === "DEMO" ? (
+          <button
+            type="button"
+            onClick={() => setSimSheetOpen(true)}
+            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-[#111622]/[0.14] bg-white/95 text-[13px] font-bold text-[#111622] shadow-lg backdrop-blur-md dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e]/95 dark:text-[#eef0f5]"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-[#b45309] dark:text-[#f59e0b]" />
+            <span>Delay Sim</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => handleRefresh()}
+            disabled={refreshing}
+            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-[#111622]/[0.14] bg-white/95 text-[13px] font-bold text-[#111622] shadow-lg backdrop-blur-md dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e]/95 dark:text-[#eef0f5]"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <span>Check now</span>
+          </button>
+        )}
+        <Link
+          href={`/journeys/${journey.journey_id}/alternatives`}
+          className="inline-flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-[16px] bg-gradient-to-br from-[#c2410c] to-[#d97706] text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(194,65,12,0.32)]"
+        >
+          <span>See next trains</span>
+          <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+        </Link>
+      </div>
+
+      {/* Mobile Bottom Sheet for Demo Fog Delay Simulator */}
+      {journey.mode === "DEMO" && (
+        <MobileBottomSheet
+          open={simSheetOpen}
+          title="Try fog delays (Demo test)"
+          onClose={() => setSimSheetOpen(false)}
+        >
+          <div className="space-y-4 pb-5">
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  handleRefresh({
+                    delay_1_minutes: 0,
+                    data_age_minutes: 4,
+                    leg1_status: "ON_TIME",
+                    visibility_meters: 1200,
+                  });
+                  setSimSheetOpen(false);
+                }}
+                className="rounded-[12px] border border-[#16a34a]/30 bg-[#f0fdf4] py-2.5 text-[12px] font-bold text-[#15803d] dark:bg-[#30a46c]/15 dark:text-[#5ad297]"
+              >
+                On time
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleRefresh({
+                    delay_1_minutes: 25,
+                    data_age_minutes: 25,
+                    leg1_status: "DELAYED",
+                    visibility_meters: 350,
+                  });
+                  setSimSheetOpen(false);
+                }}
+                className="rounded-[12px] border border-[#d97706]/40 bg-[#fffbeb] py-2.5 text-[12px] font-bold text-[#b45309] dark:bg-[#e5942d]/15 dark:text-[#f5b963]"
+              >
+                +25m Tight
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleRefresh({
+                    delay_1_minutes: 35,
+                    data_age_minutes: 25,
+                    leg1_status: "DELAYED",
+                    visibility_meters: 120,
+                  });
+                  setSimSheetOpen(false);
+                }}
+                className="rounded-[12px] border border-[#dc2626]/30 bg-[#fef2f2] py-2.5 text-[12px] font-bold text-[#dc2626] dark:bg-[#e5484d]/15 dark:text-[#ff8787]"
+              >
+                +35m Missed
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[12px] font-semibold text-[#475569] tabular-nums dark:text-[#a3a9b8]">
+                  Train 1 delay: +{simDelay} mins
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={180}
+                  value={simDelay}
+                  onChange={(e) => setSimDelay(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#b45309]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-[#475569] tabular-nums dark:text-[#a3a9b8]">
+                  Last update age: {simAge} mins ago
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={60}
+                  value={simAge}
+                  onChange={(e) => setSimAge(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#b45309]"
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-semibold text-[#475569] tabular-nums dark:text-[#a3a9b8]">
+                  Fog visibility: {simVis} m
+                </label>
+                <input
+                  type="range"
+                  min={50}
+                  max={2000}
+                  step={50}
+                  value={simVis}
+                  onChange={(e) => setSimVis(Number(e.target.value))}
+                  className="mt-1.5 w-full accent-[#b45309]"
+                />
+              </div>
+              <select
+                value={simStatus}
+                onChange={(e) => setSimStatus(e.target.value)}
+                className="h-11 w-full rounded-[12px] border border-[#111622]/[0.12] bg-[#faf9f5] px-3 text-[13px] font-semibold dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28]"
+              >
+                <option value="ON_TIME">On time</option>
+                <option value="DELAYED">Running late</option>
+                <option value="CANCELLED">Cancelled</option>
+                <option value="SHORT_TERMINATED">Stops early</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => {
+                handleRefresh({
+                  delay_1_minutes: simDelay,
+                  data_age_minutes: simAge,
+                  leg1_status: simStatus,
+                  visibility_meters: simVis,
+                });
+                setSimSheetOpen(false);
+              }}
+              className="h-12 w-full rounded-[16px] bg-[#111622] text-[14px] font-bold text-white dark:bg-[#eef0f5] dark:text-[#0b0d14]"
+            >
+              Apply fog simulation
+            </button>
+          </div>
+        </MobileBottomSheet>
       )}
     </div>
   );

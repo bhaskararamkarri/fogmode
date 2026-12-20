@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { MapPin, Search, X } from "lucide-react";
+import { MobileBottomSheet } from "@/components/MobileBottomSheet";
 import { searchStations } from "@/lib/api";
 import type { StationInfo } from "@/lib/types";
 
@@ -57,12 +58,14 @@ export function StationPicker({
   const [query, setQuery] = useState(value ? formatStationValue(value) : "");
   const [results, setResults] = useState<StationInfo[]>([]);
   const [open, setOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -162,7 +165,20 @@ export function StationPicker({
     onSelect(st);
     setQuery(formatStationValue(st));
     setOpen(false);
+    setMobileSheetOpen(false);
     setActiveIndex(-1);
+  }
+
+  function openMobileSheet() {
+    setMobileSheetOpen(true);
+    setQuery("");
+    fetchSuggestions("");
+    setTimeout(() => mobileInputRef.current?.focus(), 60);
+  }
+
+  function closeMobileSheet() {
+    setMobileSheetOpen(false);
+    if (value) setQuery(formatStationValue(value));
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -212,52 +228,220 @@ export function StationPicker({
         {label}
       </label>
       <div className="relative mt-2">
-        {highlight ? (
-          <MapPin
-            className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b45309] dark:text-[#f59e0b]"
-            strokeWidth={1.85}
-          />
-        ) : (
-          <Search
-            className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#64748b] dark:text-[#7a8296]"
-            strokeWidth={1.85}
-          />
-        )}
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onChange={(e) => handleChange(e.target.value)}
-          onFocus={handleFocus}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listboxId}
-          aria-autocomplete="list"
-          className={`h-11 w-full rounded-[12px] border pl-10 pr-9 text-[14px] font-medium outline-none transition-colors duration-150 ease-ops ${
+        {/* Mobile tap target opens keyboard-safe bottom sheet */}
+        <button
+          type="button"
+          onClick={openMobileSheet}
+          aria-label={`Select ${label}`}
+          className={`flex h-12 w-full items-center gap-2.5 rounded-[14px] border px-3.5 text-left text-[15px] font-semibold md:hidden ${
             highlight
-              ? "border-[#b45309]/40 bg-[#fffbeb] text-[#92400e] focus:border-[#b45309] dark:border-[#f59e0b]/40 dark:bg-[#e5942d]/10 dark:text-[#eef0f5]"
-              : "border-[#111622]/[0.12] bg-[#faf9f5] text-[#111622] focus:border-[#b45309] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28] dark:text-[#eef0f5]"
+              ? "border-[#b45309]/40 bg-[#fffbeb] text-[#92400e] dark:border-[#f59e0b]/40 dark:bg-[#e5942d]/10 dark:text-[#eef0f5]"
+              : "border-[#111622]/[0.12] bg-[#faf9f5] text-[#111622] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28] dark:text-[#eef0f5]"
           }`}
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={handleClear}
-            aria-label={`Clear ${label}`}
-            className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full text-[#64748b] hover:bg-[#111622]/[0.06] hover:text-[#111622] dark:text-[#8b93a7] dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" strokeWidth={2} />
-          </button>
-        )}
+        >
+          {highlight ? (
+            <MapPin
+              className="h-4 w-4 shrink-0 text-[#b45309] dark:text-[#f59e0b]"
+              strokeWidth={1.9}
+            />
+          ) : (
+            <Search
+              className="h-4 w-4 shrink-0 text-[#64748b] dark:text-[#7a8296]"
+              strokeWidth={1.9}
+            />
+          )}
+          <span className="min-w-0 flex-1 truncate">
+            {value ? formatStationValue(value) : placeholder}
+          </span>
+        </button>
+
+        {/* Desktop inline combobox */}
+        <div className="hidden md:block">
+          {highlight ? (
+            <MapPin
+              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b45309] dark:text-[#f59e0b]"
+              strokeWidth={1.85}
+            />
+          ) : (
+            <Search
+              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#64748b] dark:text-[#7a8296]"
+              strokeWidth={1.85}
+            />
+          )}
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => handleChange(e.target.value)}
+            onFocus={handleFocus}
+            onKeyDown={handleKeyDown}
+            placeholder={placeholder}
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            className={`h-11 w-full rounded-[12px] border pl-10 pr-9 text-[14px] font-medium outline-none transition-colors duration-150 ease-ops ${
+              highlight
+                ? "border-[#b45309]/40 bg-[#fffbeb] text-[#92400e] focus:border-[#b45309] dark:border-[#f59e0b]/40 dark:bg-[#e5942d]/10 dark:text-[#eef0f5]"
+                : "border-[#111622]/[0.12] bg-[#faf9f5] text-[#111622] focus:border-[#b45309] dark:border-[#eef0f5]/[0.12] dark:bg-[#1a1e28] dark:text-[#eef0f5]"
+            }`}
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label={`Clear ${label}`}
+              className="absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full text-[#64748b] hover:bg-[#111622]/[0.06] hover:text-[#111622] dark:text-[#8b93a7] dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Mobile Keyboard-Safe Bottom Sheet Picker */}
+      <MobileBottomSheet
+        open={mobileSheetOpen}
+        title={`Pick ${label}`}
+        onClose={closeMobileSheet}
+      >
+        <div className="space-y-3 pb-4">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#b45309]"
+              strokeWidth={2}
+            />
+            <input
+              ref={mobileInputRef}
+              type="text"
+              value={query}
+              onChange={(e) => handleChange(e.target.value)}
+              placeholder="Type city, station name, or code"
+              className="h-12 w-full rounded-[14px] border-2 border-[#d97706] bg-[#fffbf2] pl-10 pr-10 text-[15px] font-semibold text-[#111622] outline-none dark:border-[#f59e0b] dark:bg-[#1a1e28] dark:text-[#eef0f5]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  fetchSuggestions("");
+                  mobileInputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="absolute right-3 top-3 flex h-6 w-6 items-center justify-center rounded-full text-[#64748b]"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
+            )}
+          </div>
+
+          {loading && results.length === 0 ? (
+            <div className="py-6 text-center text-[13px] text-[#64748b]">
+              Finding matching stations...
+            </div>
+          ) : results.length === 0 ? (
+            <div className="py-6 text-center text-[13px] text-[#64748b]">
+              No matching stations found. Try Hyderabad or BZA.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {connectedResults.length > 0 && (
+                <div>
+                  <div className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#15803d] dark:text-[#5ad297]">
+                    {contextLabel}
+                  </div>
+                  <div className="space-y-2">
+                    {connectedResults.map((st) => {
+                      const trains = st.direct_trains ?? 0;
+                      const isSelected = value?.code === st.code;
+                      return (
+                        <button
+                          key={st.code}
+                          type="button"
+                          onClick={() => handlePick(st)}
+                          className={`flex min-h-[54px] w-full items-center justify-between gap-2 rounded-[14px] border px-3.5 py-2.5 text-left ${
+                            isSelected
+                              ? "border-[#d97706]/40 bg-[#fef3c7] dark:bg-[#e5942d]/20"
+                              : "border-[#111622]/[0.06] bg-[#faf9f5] dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-[14px] font-bold text-[#111622] dark:text-[#eef0f5]">
+                                {formatStationTitle(st.name)}
+                              </span>
+                              <span className="shrink-0 rounded bg-[#111622]/[0.08] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#334155] dark:bg-white/10 dark:text-[#cbd5e1]">
+                                {st.code}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] text-[#64748b] dark:text-[#8b93a7]">
+                              {formatSubtitle(st)}
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-[#dcfce7] px-2.5 py-1 text-[11px] font-bold text-[#15803d] tabular-nums dark:bg-[#30a46c]/20 dark:text-[#5ad297]">
+                            {trains} {trains === 1 ? "train" : "trains"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {otherResults.length > 0 && (
+                <div>
+                  <div className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#64748b] dark:text-[#8b93a7]">
+                    {connectedResults.length > 0
+                      ? "Other matching stations"
+                      : hasContext && !query.trim()
+                      ? contextLabel
+                      : query.trim()
+                      ? "Matching stations"
+                      : "Popular stations"}
+                  </div>
+                  <div className="space-y-2">
+                    {otherResults.map((st) => {
+                      const isSelected = value?.code === st.code;
+                      return (
+                        <button
+                          key={st.code}
+                          type="button"
+                          onClick={() => handlePick(st)}
+                          className={`flex min-h-[52px] w-full items-center justify-between gap-2 rounded-[14px] border px-3.5 py-2.5 text-left ${
+                            isSelected
+                              ? "border-[#d97706]/40 bg-[#fef3c7] dark:bg-[#e5942d]/20"
+                              : "border-[#111622]/[0.06] bg-[#faf9f5] dark:border-[#eef0f5]/[0.08] dark:bg-[#1a1e28]"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-[14px] font-bold text-[#111622] dark:text-[#eef0f5]">
+                                {formatStationTitle(st.name)}
+                              </span>
+                              <span className="shrink-0 rounded bg-[#111622]/[0.08] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#334155] dark:bg-white/10 dark:text-[#cbd5e1]">
+                                {st.code}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 truncate text-[11px] text-[#64748b] dark:text-[#8b93a7]">
+                              {formatSubtitle(st)}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </MobileBottomSheet>
 
       {open && (
         <div
           id={listboxId}
           role="listbox"
-          className="absolute z-30 mt-1.5 max-h-72 w-full min-w-[280px] overflow-auto rounded-[16px] border border-[#111622]/[0.12] bg-white py-1.5 shadow-[0_14px_34px_rgba(17,22,34,0.14)] dark:border-[#eef0f5]/[0.14] dark:bg-[#141822]"
+          className="absolute z-30 mt-1.5 hidden max-h-72 w-full min-w-[280px] overflow-auto rounded-[16px] border border-[#111622]/[0.12] bg-white py-1.5 shadow-[0_14px_34px_rgba(17,22,34,0.14)] dark:border-[#eef0f5]/[0.14] dark:bg-[#141822] md:block"
         >
           {loading && results.length === 0 ? (
             <div className="px-4 py-3 text-[13px] text-[#64748b] dark:text-[#8b93a7]">

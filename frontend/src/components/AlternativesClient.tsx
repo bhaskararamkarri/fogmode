@@ -115,7 +115,7 @@ export function AlternativesClient() {
             return (
               <div
                 key={`${alt.train_no}-${alt.departure_ist}-${alt.alight_station}`}
-                className={`rounded-[22px] border bg-white p-6 dark:bg-[#11141c] ${
+                className={`rounded-[22px] border bg-white p-4 dark:bg-[#11141c] sm:p-6 ${
                   isTopBest
                     ? "border-[#16a34a]/35 shadow-[0_6px_20px_rgba(22,163,74,0.06)] dark:border-[#30a46c]/35"
                     : "border-[#111622]/[0.08] shadow-[0_4px_14px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08]"

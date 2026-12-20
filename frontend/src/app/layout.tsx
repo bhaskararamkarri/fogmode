@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { OpsShell } from "@/components/OpsShell";
@@ -14,10 +14,25 @@ const ibmPlexMono = IBM_Plex_Mono({
   variable: "--font-ibm-plex-mono",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f3ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0d14" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: "Fog Mode — Will You Catch Your Next Train?",
   description:
     "Fog Mode watches your first train and warns you early before you miss your second train.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Fog Mode",
+  },
 };
 
 export default function RootLayout({

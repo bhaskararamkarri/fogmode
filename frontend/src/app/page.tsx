@@ -33,9 +33,107 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="animate-ops-enter space-y-8 pb-12">
-      {/* Flagship Asymmetric Hero Card */}
-      <section className="overflow-hidden rounded-[28px] border border-[#111622]/[0.08] bg-white shadow-[0_20px_50px_rgba(17,22,34,0.06)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+    <div className="animate-ops-enter space-y-5 pb-4 md:space-y-8 md:pb-12">
+      {/* Mobile-First Full-Bleed Hero & Above-the-Fold Actions (< md) */}
+      <section className="space-y-3 md:hidden">
+        <div className="relative h-[240px] overflow-hidden rounded-[24px] shadow-[0_14px_34px_rgba(17,22,34,0.16)]">
+          <Image
+            src="/hero-fog-junction.jpg"
+            alt="Indian Railways foggy winter dawn junction"
+            fill
+            priority
+            className="object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#0b0d14]/15 via-[#0b0d14]/60 to-[#0b0d14]/90"
+          />
+          <div className="absolute inset-0 flex flex-col justify-between p-4 text-white">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-[11px] font-semibold backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-[#4ade80]" />
+              <span>8,992 stations · Checked every 5m</span>
+            </div>
+            <div>
+              <h1 className="text-[28px] font-extrabold leading-[1.08] tracking-[-0.03em]">
+                Will you catch your next train?
+              </h1>
+              <p className="mt-1.5 text-[13px] leading-[19px] text-white/85">
+                Early fog delay alerts before you lose your Train 2 fare.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-[12px] border border-[#dc2626]/25 bg-[#fef2f2] px-4 py-2 text-[13px] text-[#dc2626] dark:border-[#e5484d]/30 dark:bg-[#e5484d]/10 dark:text-[#ff8787]">
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={handleLaunchDemo}
+            disabled={launching}
+            className="inline-flex h-[50px] w-full items-center justify-center gap-2 rounded-[16px] bg-gradient-to-br from-[#c2410c] to-[#d97706] text-[15px] font-bold text-white shadow-[0_8px_20px_rgba(194,65,12,0.28)] active:scale-[0.99] disabled:opacity-60"
+          >
+            <Play className="h-4 w-4" fill="currentColor" />
+            <span>{launching ? "Opening demo..." : "Try 1-Click Fog Demo"}</span>
+          </button>
+
+          <Link
+            href="/plan"
+            className="inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-[16px] border border-[#111622]/[0.14] bg-white text-[14px] font-bold text-[#111622] dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e] dark:text-[#eef0f5]"
+          >
+            <span>Check My Trip</span>
+            <ArrowRight className="h-4 w-4" strokeWidth={2} />
+          </Link>
+        </div>
+
+        <div className="rounded-[20px] border border-[#111622]/[0.08] bg-white p-4 shadow-[0_4px_16px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold text-[#475569] dark:text-[#a3a9b8]">
+              GNT → BZA → SC
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fee2e2] px-2.5 py-0.5 text-[11px] font-bold text-[#b91c1c] dark:bg-[#e5484d]/20 dark:text-[#fca5a5]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#dc2626]" />
+              Miss Train 2!
+            </span>
+          </div>
+          <div className="mt-3 flex items-end justify-between gap-2">
+            <div>
+              <div className="text-[11px] text-[#64748b] dark:text-[#8b93a7]">
+                Train 1 arrives
+              </div>
+              <div className="font-mono text-[20px] font-bold tabular-nums">
+                10:35
+              </div>
+            </div>
+            <div className="flex-1 px-1 pb-1 text-center">
+              <div className="text-[11px] font-bold text-[#dc2626] dark:text-[#ff8787]">
+                Only 5m gap
+              </div>
+              <div className="mt-1 h-[7px] w-full overflow-hidden rounded-full bg-[#f1f5f9] dark:bg-[#1a1e28]">
+                <div className="h-full w-[22%] rounded-full bg-[#dc2626]" />
+              </div>
+              <div className="mt-1 text-[10px] text-[#64748b] dark:text-[#8b93a7]">
+                Need 23m to walk
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] text-[#64748b] dark:text-[#8b93a7]">
+                Train 2 leaves
+              </div>
+              <div className="font-mono text-[20px] font-bold tabular-nums">
+                10:40
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Flagship Asymmetric Desktop Hero Card (>= md) */}
+      <section className="hidden overflow-hidden rounded-[28px] border border-[#111622]/[0.08] bg-white shadow-[0_20px_50px_rgba(17,22,34,0.06)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] md:block">
         <div className="grid lg:grid-cols-12">
           <div className="flex flex-col justify-center px-6 py-10 sm:px-10 lg:col-span-7 lg:px-12 lg:py-12">
             <h1 className="text-[36px] font-bold leading-[1.06] tracking-[-0.035em] text-[#111622] dark:text-[#eef0f5] sm:text-[46px]">

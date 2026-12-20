@@ -237,7 +237,7 @@ export default function MonitorDashboardPage() {
                 key={j.journey_id}
                 className={`flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-[#111622]/[0.08] border-l-4 ${borderAccent} bg-white p-5 shadow-[0_2px_12px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]`}
               >
-                <div className="min-w-[260px] flex-1">
+                <div className="min-w-0 w-full flex-1 sm:min-w-[260px] sm:w-auto">
                   <div className="flex flex-wrap items-center gap-3">
                     <Link
                       href={`/journeys/${j.journey_id}`}
