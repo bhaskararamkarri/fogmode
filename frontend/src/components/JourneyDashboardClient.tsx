@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   ArrowRight,
@@ -99,9 +100,11 @@ export function JourneyDashboardClient() {
   const [simSheetOpen, setSimSheetOpen] = useState(false);
   const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
+    setMounted(true);
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
@@ -274,21 +277,21 @@ export function JourneyDashboardClient() {
       )}
 
       {/* Crisp Non-Wrapping Trip Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] border border-[#111622]/[0.08] bg-white p-5 shadow-[0_6px_22px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] md:p-6">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-col gap-4 rounded-[22px] border border-[#111622]/[0.08] bg-white p-5 shadow-[0_6px_22px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] md:flex-row md:items-center md:justify-between md:p-6">
+        <div className="min-w-0 md:flex-1">
+          <div className="flex flex-wrap items-center gap-2.5">
             <RouteMark className="h-3 w-7 shrink-0" />
-            <h1 className="text-[22px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[26px]">
+            <h1 className="whitespace-nowrap text-[22px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[26px]">
               {leg1.from_station} → {journey.junction_code} → {leg2.to_station}
             </h1>
             <RiskBadge status={risk.risk_status} />
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-[#64748b] dark:text-[#8b93a7]">
-            <span>
+            <span className="whitespace-nowrap">
               Train {leg1.train_no} → Train {leg2.train_no}
             </span>
             <span>·</span>
-            <span>{journey.travel_date}</span>
+            <span className="whitespace-nowrap">{journey.travel_date}</span>
             <span>·</span>
             <ProvenanceBadge provenance={telemetry.provenance} />
             <FreshnessBadge
@@ -769,36 +772,42 @@ export function JourneyDashboardClient() {
         </section>
       )}
 
-      {/* Mobile Sticky Action Bar (floats cleanly above bottom tab bar) */}
-      <div className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+72px)] left-3 right-3 z-30 flex gap-2.5 md:hidden">
-        {journey.mode === "DEMO" ? (
-          <button
-            type="button"
-            onClick={() => setSimSheetOpen(true)}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-[#111622]/[0.14] bg-white/95 text-[13px] font-bold text-[#111622] shadow-lg backdrop-blur-md dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e]/95 dark:text-[#eef0f5]"
-          >
-            <SlidersHorizontal className="h-4 w-4 text-[#b45309] dark:text-[#f59e0b]" />
-            <span>Delay Sim</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => handleRefresh()}
-            disabled={refreshing}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-[#111622]/[0.14] bg-white/95 text-[13px] font-bold text-[#111622] shadow-lg backdrop-blur-md dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e]/95 dark:text-[#eef0f5]"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-            <span>Check now</span>
-          </button>
+      {/* Mobile Sticky Action Bar (portaled out of animate-ops-enter transform context) */}
+      {mounted &&
+        createPortal(
+          <div className="fixed bottom-[calc(max(12px,env(safe-area-inset-bottom))+72px)] left-3 right-3 z-30 flex gap-2.5 md:hidden">
+            {journey.mode === "DEMO" ? (
+              <button
+                type="button"
+                onClick={() => setSimSheetOpen(true)}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-[#111622]/[0.14] bg-white/95 text-[13px] font-bold text-[#111622] shadow-lg backdrop-blur-md dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e]/95 dark:text-[#eef0f5]"
+              >
+                <SlidersHorizontal className="h-4 w-4 text-[#b45309] dark:text-[#f59e0b]" />
+                <span>Delay Sim</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleRefresh()}
+                disabled={refreshing}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-[#111622]/[0.14] bg-white/95 text-[13px] font-bold text-[#111622] shadow-lg backdrop-blur-md dark:border-[#eef0f5]/[0.16] dark:bg-[#1a1f2e]/95 dark:text-[#eef0f5]"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                />
+                <span>Check now</span>
+              </button>
+            )}
+            <Link
+              href={`/journeys/${journey.journey_id}/alternatives`}
+              className="inline-flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-[16px] bg-gradient-to-br from-[#c2410c] to-[#d97706] text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(194,65,12,0.32)]"
+            >
+              <span>See next trains</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
+            </Link>
+          </div>,
+          document.body
         )}
-        <Link
-          href={`/journeys/${journey.journey_id}/alternatives`}
-          className="inline-flex h-12 flex-[1.5] items-center justify-center gap-1.5 rounded-[16px] bg-gradient-to-br from-[#c2410c] to-[#d97706] text-[14px] font-bold text-white shadow-[0_8px_20px_rgba(194,65,12,0.32)]"
-        >
-          <span>See next trains</span>
-          <ArrowRight className="h-4 w-4" strokeWidth={2.2} />
-        </Link>
-      </div>
 
       {/* Mobile Bottom Sheet for Demo Fog Delay Simulator */}
       {journey.mode === "DEMO" && (

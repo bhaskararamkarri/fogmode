@@ -124,7 +124,7 @@ export default function ZonesPage() {
       {/* Header */}
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[32px] font-bold tracking-[-0.03em] text-[#111622] dark:text-[#eef0f5]">
+          <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.03em] text-[#111622] dark:text-[#eef0f5] sm:text-[32px]">
             Railway Zones & Stations
           </h1>
           <p className="mt-1 text-[15px] text-[#475569] dark:text-[#a3a9b8]">
@@ -154,7 +154,7 @@ export default function ZonesPage() {
 
       {/* Mobile Swipeable Zone Pills (< lg) */}
       {!loadingZones && zones.length > 0 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:hidden">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden">
           {zones.map((z) => {
             const active = z.code === selectedZone;
             return (
