@@ -119,6 +119,7 @@ Resources:
     Properties:
       TopicName: !Sub fogmode-alerts-${EnvironmentName}
       DisplayName: Fog Mode Connection Alerts
+      KmsMasterKeyId: alias/aws/sns
 
   FogModeAlertEmailSubscription:
     Type: AWS::SNS::Subscription

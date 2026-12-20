@@ -44,9 +44,11 @@ export function MobileBottomSheet({
       aria-modal="true"
       aria-label={title}
     >
-      <div
-        className="absolute inset-0 bg-[#111622]/50 backdrop-blur-[2px]"
+      <button
+        type="button"
+        aria-label="Close dialog"
         onClick={onClose}
+        className="absolute inset-0 h-full w-full cursor-default bg-[#111622]/50 backdrop-blur-[2px]"
       />
       <div className="relative z-10 flex max-h-[88dvh] w-full flex-col rounded-t-[28px] border-t border-[#111622]/[0.08] bg-white pb-[max(16px,env(safe-area-inset-bottom))] shadow-[0_-16px_48px_rgba(17,22,34,0.28)] dark:border-[#eef0f5]/[0.12] dark:bg-[#11141c]">
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[#cbd5e1] dark:bg-[#3f4658]" />
