@@ -11,6 +11,7 @@ from typing import Any, Callable
 import boto3
 from aws_lambda_powertools import Logger
 from aws_lambda_powertools.utilities.typing import LambdaContext
+from botocore.config import Config
 
 from fogmode.db import FogModeRepository
 from fogmode.models import (
@@ -233,14 +234,32 @@ def dispatch_alert(
     }
 
 
+_BOTO_TIMEOUT_CONFIG = Config(
+    connect_timeout=3,
+    read_timeout=5,
+    retries={"max_attempts": 2},
+)
+_BEDROCK_TIMEOUT_CONFIG = Config(
+    connect_timeout=3,
+    read_timeout=8,
+    retries={"max_attempts": 2},
+)
+
+
 @logger.inject_lambda_context(log_event=False)
 def lambda_handler(event: dict[str, Any], context: LambdaContext) -> dict[str, Any]:
     """AWS Lambda entrypoint for Step Functions final alert dispatch state."""
     table_name = os.getenv("TABLE_NAME", "FogModeCore")
-    repo = FogModeRepository(boto3.resource("dynamodb").Table(table_name))
-    sns = boto3.client("sns")
+    repo = FogModeRepository(
+        boto3.resource("dynamodb", config=_BOTO_TIMEOUT_CONFIG).Table(table_name)
+    )
+    sns = boto3.client("sns", config=_BOTO_TIMEOUT_CONFIG)
     enable_bedrock = os.getenv("ENABLE_BEDROCK_BRIEFING", "false").lower() == "true"
-    bedrock = boto3.client("bedrock-runtime") if enable_bedrock else None
+    bedrock = (
+        boto3.client("bedrock-runtime", config=_BEDROCK_TIMEOUT_CONFIG)
+        if enable_bedrock
+        else None
+    )
     return dispatch_alert(
         payload=event,
         repo=repo,
