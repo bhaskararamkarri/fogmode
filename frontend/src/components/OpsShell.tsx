@@ -67,7 +67,7 @@ export function OpsShell({ children }: { children: React.ReactNode }) {
             <span className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-[#111622] text-white shadow-sm dark:bg-[#1a1e28] md:h-10 md:w-10 md:rounded-[12px]">
               <RouteMark className="h-3 w-5 md:w-6" />
             </span>
-            <span className="text-[17px] font-bold leading-none tracking-[-0.025em] text-[#111622] dark:text-[#eef0f5] md:text-[18px]">
+            <span className="shrink-0 whitespace-nowrap text-[17px] font-bold leading-none tracking-[-0.025em] text-[#111622] dark:text-[#eef0f5] md:text-[18px]">
               Fog Mode
             </span>
           </Link>

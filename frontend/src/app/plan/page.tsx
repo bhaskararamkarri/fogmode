@@ -267,9 +267,22 @@ export default function PlanJourneyPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 rounded-[24px] border border-[#111622]/[0.08] bg-white p-6 shadow-[0_8px_28px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] sm:p-7 lg:col-span-8">
-          {/* Visual 3-Stop Route Connector */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#111622]/[0.07] bg-[#faf9f5] px-5 py-3.5 text-[13px] font-semibold dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24]">
+        <div className="space-y-6 rounded-[24px] border border-[#111622]/[0.08] bg-white p-4 shadow-[0_8px_28px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] sm:p-7 lg:col-span-8">
+          {/* Compact Mobile 3-Stop Route Pill (< sm) */}
+          <div className="flex items-center justify-between gap-2 rounded-[14px] border border-[#111622]/[0.07] bg-[#faf9f5] px-3.5 py-2.5 text-[12px] font-bold dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24] sm:hidden">
+            <span className="truncate">{fromStation ? fromStation.code : "Start"}</span>
+            <span className="shrink-0 text-[#94a3b8]">→</span>
+            <span className="shrink-0 whitespace-nowrap text-[#b45309] dark:text-[#f59e0b]">
+              {junctionStation ? `${junctionStation.code} · ${totalWalkingMins}m walk` : "Middle"}
+            </span>
+            <span className="shrink-0 text-[#94a3b8]">→</span>
+            <span className="truncate text-[#15803d] dark:text-[#5ad297]">
+              {toStation ? toStation.code : "End"}
+            </span>
+          </div>
+
+          {/* Desktop Visual 3-Stop Route Connector (>= sm) */}
+          <div className="hidden flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#111622]/[0.07] bg-[#faf9f5] px-5 py-3.5 text-[13px] font-semibold dark:border-[#eef0f5]/[0.08] dark:bg-[#161a24] sm:flex">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[#111622] dark:bg-[#eef0f5]" />
               <span>

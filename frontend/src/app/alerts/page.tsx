@@ -100,7 +100,7 @@ export default function AlertsCenterPage() {
       <div className="relative overflow-hidden rounded-[22px] border border-[#111622]/[0.08] bg-white shadow-[0_6px_22px_rgba(17,22,34,0.04)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]">
         <div className="grid items-center lg:grid-cols-12">
           <div className="px-6 py-6 sm:px-8 lg:col-span-8">
-            <h1 className="text-[30px] font-bold tracking-[-0.025em] sm:text-[32px]">
+            <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.025em] sm:text-[32px]">
               Warnings &amp; Updates
             </h1>
             <p className="mt-1 text-[15px] text-[#475569] dark:text-[#a3a9b8]">
@@ -148,7 +148,7 @@ export default function AlertsCenterPage() {
                 return (
                   <article
                     key={al.alert_id}
-                    className={`rounded-[22px] border border-[#111622]/[0.08] border-l-4 ${borderLeft} bg-white p-6 shadow-[0_4px_16px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c]`}
+                    className={`rounded-[22px] border border-[#111622]/[0.08] border-l-4 ${borderLeft} bg-white p-4 shadow-[0_4px_16px_rgba(17,22,34,0.03)] dark:border-[#eef0f5]/[0.08] dark:bg-[#11141c] sm:p-6`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-3">
